@@ -20,3 +20,8 @@ wheels/
 data/finos.db
 data/finos.db-shm
 data/finos.db-wal
+
+
+
+#pytest-cache
+.pytest_cache
