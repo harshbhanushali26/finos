@@ -11,6 +11,8 @@ Flow:
     4. LLM fallthrough (agent/llm.py)
 """
 
+import time
+from agent.telemetry import log_turn
 from agent import llm as agent_llm
 from agent.pattern_matcher import match as pm_match
 from core.services import (
@@ -84,35 +86,19 @@ def _execute_pending(session) -> str:
 
 # ── Main entry point ──────────────────────────────────────────────────────────
 
-def run(message: str, session) -> str:
-    """
-    Route a user message through the full decision tree.
-    Returns a plain string — caller streams it via SSE.
-
-    Args:
-        message: Raw user input string
-        session: Active Session instance (holds history + DependencyState)
-
-    Returns:
-        Response string to stream back to the user
-    """
-    text = message.strip()
-    lower = text.lower()
-
+def _dispatch(text: str, lower: str, session) -> str:
+    """Route a user message through state machine, commands, pattern matcher, or LLM."""
     # ── AWAIT_SELECT — user picking a number from delete/update list ──────────
     if session.state.mode == "await_select":
-
         if text.isdigit():
-            number = int(text)
-            pending = session.state.select(number)
+            pending = session.state.select(int(text))
             if pending:
                 if pending["action_type"] == "delete":
                     return f"Delete {pending['description']}? Reply yes to confirm or no to cancel."
                 elif pending["action_type"] == "update":
                     changes = ", ".join(f"{k} → {v}" for k, v in pending["fields"].items())
                     return f"Update {pending['description']} — change {changes}? Reply yes to confirm or no to cancel."
-            else:
-                return "Invalid number — pick from the list above."
+            return "Invalid number — pick from the list above."
 
         if lower == "clear":
             session.clear_history()
@@ -122,12 +108,10 @@ def run(message: str, session) -> str:
             session.state.reset()
             return "Cancelled — nothing changed."
 
-        # anything else non-digit — don't silently wipe state, ask again
         return "Please reply with a number from the list above, or say 'cancel'."
 
     # ── AWAIT_CONFIRM — user saying yes/no ────────────────────────────────────
     if session.state.mode == "await_confirm":
-
         if lower in ("yes", "y", "confirm", "ok", "sure", "do it"):
             return _execute_pending(session)
 
@@ -142,15 +126,92 @@ def run(message: str, session) -> str:
         return "Reply yes to confirm or no to cancel."
 
     # ── IDLE ──────────────────────────────────────────────────────────────────
-
     if lower == "clear":
         session.clear_history()
         return "Conversation history cleared."
 
-    # Pattern matcher — 0 LLM calls for ~60% of queries
+    # Pattern matcher — 0 LLM calls for simple queries
     result = pm_match(text, session)
     if result["matched"]:
+        session.add_message("user", text)
+        session.add_message("assistant", result["response"])
         return result["response"]
 
     # LLM fallthrough — only reached if nothing above matched
     return agent_llm.run(text, session)
+
+
+def run(message: str, session) -> str:
+    """Route a user message, persist history, and log turn telemetry."""
+    t0 = time.perf_counter()
+    text = message.strip()
+    lower = text.lower()
+    session.last_meta = {}
+
+    if session.state.mode in ("await_select", "await_confirm"):
+        route = "state_machine"
+    elif lower == "clear":
+        route = "command"
+    else:
+        route = "pattern_matcher"
+
+    reply = _dispatch(text, lower, session)
+    if session.last_meta:
+        route = "llm"
+
+    meta = session.last_meta or {}
+    log_turn(
+        user_id=session.user_id,
+        route=route,
+        intent=meta.get("intent"),
+        tools_called=meta.get("tools", []),
+        prompt_tokens=meta.get("prompt_tokens", 0),
+        completion_tokens=meta.get("completion_tokens", 0),
+        start_time=t0,
+    )
+    session.save()
+    return reply
+
+
+
+def run_stream(message: str, session):
+    """Generator version of run(): yields non-LLM replies immediately, streams LLM replies."""
+    t0 = time.perf_counter()
+    text = message.strip()
+    lower = text.lower()
+    session.last_meta = {}
+    route = "pattern_matcher"
+
+    try:
+        if session.state.mode in ("await_select", "await_confirm"):
+            route = "state_machine"
+            yield _dispatch(text, lower, session)
+            return
+
+        if lower == "clear":
+            route = "command"
+            session.clear_history()
+            yield "Conversation history cleared."
+            return
+
+        result = pm_match(text, session)
+        if result["matched"]:
+            session.add_message("user", text)
+            session.add_message("assistant", result["response"])
+            yield result["response"]
+            return
+
+        route = "llm"
+        yield from agent_llm.run_stream(text, session)
+    finally:
+        meta = session.last_meta or {}
+        log_turn(
+            user_id=session.user_id,
+            route=route,
+            intent=meta.get("intent"),
+            tools_called=meta.get("tools", []),
+            prompt_tokens=meta.get("prompt_tokens", 0),
+            completion_tokens=meta.get("completion_tokens", 0),
+            start_time=t0,
+        )
+        session.save()

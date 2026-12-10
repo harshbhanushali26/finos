@@ -11,6 +11,9 @@ Responsibilities:
 
 from contextlib import asynccontextmanager
 
+from sqlalchemy import text
+from core.database import engine
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -33,6 +36,13 @@ app = FastAPI(
     description="Personal AI finance platform",
     lifespan=lifespan,
 )
+
+@app.get("/health", tags=["health"])
+def health_check():
+    """Verify API and SQLite DB connectivity for Docker/load-balancer probes."""
+    with engine.connect() as conn:
+        conn.execute(text("SELECT 1"))
+    return {"status": "ok"}
 
 
 # ── CORS ───────────────────────────────────────────────────────────────────

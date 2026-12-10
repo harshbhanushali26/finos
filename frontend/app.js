@@ -266,6 +266,7 @@ async function signup() {
 
 async function logout() {
   if (!await showConfirm('You will be returned to the login screen.', 'Sign Out', 'Sign out of FinOS?')) return;
+  if (authToken) await apiPost(`${API}/auth/logout`, {}).catch(() => {});
   stopIdleWatcher();
   authToken = null; currentUser = null;
   localStorage.removeItem('finos-token');
@@ -1172,6 +1173,7 @@ function scrollChat() { const el=document.getElementById('chatMsgs'); el.scrollT
 
 function clearChat() {
   chatHistory=[];
+  if (authToken) apiPost(`${API}/agent/clear`, {}).catch(() => {});
   const name = currentUser?.username?.split(' ')[0] || 'there';
   document.getElementById('chatMsgs').innerHTML=`
     <div class="chat-welcome">
@@ -1361,7 +1363,15 @@ async function apiDel(url) {
 function fmt(n) { return '₹'+Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function fmtDate(d) { if(!d)return'—'; return new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}); }
 function fmtTime() { return new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true}); }
-function esc(s) { if(!s)return''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function esc(s) {
+  if (!s) return '';
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 function setEl(id,v) { const el=document.getElementById(id); if(el)el.textContent=v; }
 function showFb(el,msg,type) { el.textContent=msg;el.className=`ffeedback ${type}`;setTimeout(()=>{el.textContent='';el.className='ffeedback'},3000); }
 

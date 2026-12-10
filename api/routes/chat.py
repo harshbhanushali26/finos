@@ -23,9 +23,11 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from api.deps import get_current_user, get_db
-# from agent import llm as agent_llm
-from agent.orchestrator import run as orchestrator_run
-from agent.session import Session
+from fastapi.concurrency import iterate_in_threadpool
+from agent.orchestrator import run as orchestrator_run, run_stream as orchestrator_run_stream
+from sqlmodel import Session as DBSession
+from core.database import engine
+from agent.session import Session as AgentSession
 from core.models import User
 
 router = APIRouter(prefix="/agent", tags=["agent"])
@@ -34,57 +36,58 @@ router = APIRouter(prefix="/agent", tags=["agent"])
 class ChatRequest(BaseModel):
     message: str
 
-def _get_session(user: User, db: Session) -> Session:
-    """Load or initialize user session backed by SQLite."""
-    session = Session(
-        user_id=user.id,
-        username=user.username,
-        db_session=db,
-    )
-    if not session.history:
-        session.add_system_prompt()
-    return session
+
+def _stream_chat_turn(user_id: int, username: str, message: str):
+    """Sync generator with a thread-local DB session that stays open for the stream."""
+    with DBSession(engine) as db:
+        session = AgentSession(user_id=user_id, username=username, db_session=db)
+        if not session.history:
+            session.add_system_prompt()
+        yield from orchestrator_run_stream(message, session)
+
+def _run_chat_turn(user_id: int, username: str, message: str) -> str:
+    """Run one orchestrator turn using a thread-local DB session."""
+    with DBSession(engine) as db:
+        session = AgentSession(user_id=user_id, username=username, db_session=db)
+        if not session.history:
+            session.add_system_prompt()
+        return orchestrator_run(message, session)
 
 
-
-async def _stream_response(response: str):
-    """Yield SSE events word-by-word. Newlines are encoded as a literal
-    marker so they survive the data:-per-line SSE protocol intact —
-    otherwise a word like 'today\\n1.' becomes two physical lines and
-    the client's per-line 'data:' parser silently drops the second one."""
-    safe = response.replace("\n", "\\n")
-    words = safe.split(" ")
-    for i, word in enumerate(words):
-        chunk = word if i == 0 else " " + word
-        yield f"data: {chunk}\n\n"
-        await asyncio.sleep(0.02)
-    yield "data: [DONE]\n\n"
-
-
+@router.post("/clear")
+def clear_chat_history(
+    current_user: User = Depends(get_current_user),
+    db: DBSession = Depends(get_db),
+):
+    """Clear persisted conversation history and pending action state."""
+    session = AgentSession(user_id=current_user.id, username=current_user.username, db_session=db)
+    session.clear_history()
+    return {"detail": "Conversation history cleared."}
 
 
 @router.post("/chat")
 async def agent_chat(
     body: ChatRequest,
     current_user: User = Depends(get_current_user),
-    db=Depends(get_db),
 ):
     """Stream agent response for a user message via SSE."""
     if not body.message.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty")
 
-    # session = _get_or_create_session(current_user, db)
-    session = _get_session(current_user, db)
-
     async def event_stream():
         try:
-            response = await asyncio.to_thread(
-                orchestrator_run, body.message, session
-            )
-            async for event in _stream_response(response):
-                yield event
-        except Exception as e:
-            yield f"data: [ERROR] {str(e)}\n\n"
+            gen = _stream_chat_turn(current_user.id, current_user.username, body.message)
+            async for chunk in iterate_in_threadpool(gen):
+                if chunk:
+                    yield f"data: {chunk.replace(chr(10), '\\n')}\n\n"
+            yield "data: [DONE]\n\n"
+        except Exception:
+            yield "data: [ERROR] Something went wrong. Please try again.\n\n"
+            yield "data: [DONE]\n\n"
+        except Exception:
+            import logging
+            logging.getLogger("finos.agent").exception("event_stream_error")
+            yield "data: [ERROR] Something went wrong. Please try again.\n\n"
             yield "data: [DONE]\n\n"
 
     return StreamingResponse(
@@ -92,6 +95,6 @@ async def agent_chat(
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no",  # disable nginx buffering if proxied
+            "X-Accel-Buffering": "no",
         },
     )

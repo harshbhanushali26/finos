@@ -9,16 +9,48 @@ POST /auth/logout  — invalidate token
 
 import re
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlmodel import Session, select
 
 from api.deps import get_current_user, get_db
-from api.schemas import LoginRequest, SignupRequest, TokenResponse, UserResponse, ChangePasswordRequest
+from api.schemas import LoginRequest, SignupRequest, TokenResponse, UserResponse, ChangePasswordRequest, UserUpdateRequest
 from config import DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, DEFAULT_PAYMENT_METHODS
 from core.auth import create_token, delete_token, hash_password, verify_password
 from core.models import Category, User, PaymentMethod
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 USERNAME_RE = re.compile(r'^[a-zA-Z0-9_-]{5,30}$')
+
+_bearer = HTTPBearer()
+
+@router.put("/me", response_model=UserResponse)
+def update_me(
+    body: UserUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if body.monthly_income is not None:
+        if body.monthly_income < 0:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="monthly_income cannot be negative",
+            )
+        current_user.monthly_income = body.monthly_income
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+
+@router.post("/logout", status_code=status.HTTP_200_OK)
+def logout(
+    credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    delete_token(credentials.credentials, db)
+    return {"detail": "Logged out successfully"}
+
 
 
 def _seed_defaults_for_new_user(user_id: int, db: Session) -> None:
@@ -115,28 +147,4 @@ def change_password(
     db.add(current_user)
     db.commit()
     return {"detail": "Password updated successfully"}
-
-
-@router.post("/logout", status_code=status.HTTP_200_OK)
-def logout(current_user: User = Depends(get_current_user),
-        db: Session = Depends(get_db)
-    ):
-
-    # We need the raw token here — re-read from header via a workaround
-    # get_current_user already validated it; we delete by user_id instead
-
-    from sqlmodel import select as sq_select
-    from core.models import Session as AuthSession
-
-    sessions = db.exec(
-        sq_select(AuthSession).where(AuthSession.user_id == current_user.id)
-    ).all()
-
-    for s in sessions:
-        db.delete(s)
-    db.commit()
-
-    return {"detail": "Logged out successfully"}
-
-
 

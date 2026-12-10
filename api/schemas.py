@@ -135,3 +135,5 @@ class BudgetStatusItem(BaseModel):
 
 
 
+class UserUpdateRequest(BaseModel):
+    monthly_income: Optional[float] = None

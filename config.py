@@ -12,8 +12,8 @@ BASE_DIR = Path(__file__).parent
 DATA_DIR = BASE_DIR / "data"
 DB_PATH = Path(os.getenv("FINOS_DB_PATH", DATA_DIR / "finos.db"))
 
-# Ensure data directory exists at import time
-DATA_DIR.mkdir(exist_ok=True)
+# Ensure parent directory of DB_PATH exists (covers FINOS_DB_PATH=/data/finos.db in Docker)
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 # ── LLM ────────────────────────────────────────────────────────────────────
 MODEL_NAME       = "openai/gpt-oss-120b"

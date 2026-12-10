@@ -35,10 +35,10 @@ class Session:
         self.user_id = user_id
         self.username = username
         self.db_session = db_session
-        self.history = []
         self.created_at = datetime.now()
-        # self.state = DependencyState()
         self.state = DependencyState(user_id=self.user_id, db=self.db_session)
+        self.history = self._load_history()
+        self.last_meta: dict = {}
 
     # ── History management ─────────────────────────────────────────────────────
 
@@ -57,6 +57,11 @@ class Session:
         else:
             self.history = []
         self.state.clear()
+        self._save_history()
+
+    def save(self):
+        """Persist current history to AgentSessionRecord."""
+        self._save_history()
 
     def add_system_prompt(self, filepath: Path = SYSTEM_PROMPT_FILEPATH):
         """Read system prompt from file, inject dynamic values, prepend to history.

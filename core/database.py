@@ -29,9 +29,10 @@ engine = create_engine(
 
 
 def _enable_wal(connection, _record):
-    """Enable WAL journal mode on every new connection."""
+    """Enable WAL journal mode, foreign keys, and busy timeout on every connection."""
     connection.execute("PRAGMA journal_mode=WAL;")
     connection.execute("PRAGMA foreign_keys=ON;")
+    connection.execute("PRAGMA busy_timeout=5000;")
 
 
 # Register WAL pragma on connect
