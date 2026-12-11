@@ -340,7 +340,7 @@ def _is_view_query(normalized: str) -> bool:
         return True
     if any(phrase in normalized for phrase in VIEW_PHRASES):
         return True
-    if normalized in {"transactions", "my transactions", "this month", "last month"}:
+    if normalized in {"transactions", "my transactions", "this month", "last month", "transactions today", "transactions yesterday"}:
         return True
     return False
 

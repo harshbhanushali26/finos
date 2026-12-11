@@ -30,7 +30,18 @@ from core.database import engine
 from agent.session import Session as AgentSession
 from core.models import User
 
+from collections import defaultdict
+from threading import Lock
+from api.rate_limit import chat_limiter
+
 router = APIRouter(prefix="/agent", tags=["agent"])
+
+_user_locks: dict[int, Lock] = defaultdict(Lock)
+_locks_guard = Lock()
+
+def _get_user_lock(user_id: int) -> Lock:
+    with _locks_guard:
+        return _user_locks[user_id]
 
 
 class ChatRequest(BaseModel):
@@ -38,12 +49,14 @@ class ChatRequest(BaseModel):
 
 
 def _stream_chat_turn(user_id: int, username: str, message: str):
-    """Sync generator with a thread-local DB session that stays open for the stream."""
-    with DBSession(engine) as db:
-        session = AgentSession(user_id=user_id, username=username, db_session=db)
-        if not session.history:
-            session.add_system_prompt()
-        yield from orchestrator_run_stream(message, session)
+    """Sync generator with a per-user lock and thread-local DB session."""
+    with _get_user_lock(user_id):
+        with DBSession(engine) as db:
+            session = AgentSession(user_id=user_id, username=username, db_session=db)
+            if not session.history:
+                session.add_system_prompt()
+            yield from orchestrator_run_stream(message, session)
+
 
 def _run_chat_turn(user_id: int, username: str, message: str) -> str:
     """Run one orchestrator turn using a thread-local DB session."""
@@ -73,6 +86,8 @@ async def agent_chat(
     """Stream agent response for a user message via SSE."""
     if not body.message.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty")
+
+    chat_limiter.check(f"chat:{current_user.id}")
 
     async def event_stream():
         try:

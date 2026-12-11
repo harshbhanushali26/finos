@@ -8,7 +8,8 @@ POST /auth/logout  — invalidate token
 """
 
 import re
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from api.rate_limit import auth_limiter
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlmodel import Session, select
 
@@ -69,8 +70,11 @@ def _seed_defaults_for_new_user(user_id: int, db: Session) -> None:
 
 
 @router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def signup(body: SignupRequest, db: Session = Depends(get_db)):
+def signup(request: Request, body: SignupRequest, db: Session = Depends(get_db)):
     # Check username is not already taken
+
+    client_ip = request.client.host if request.client else "unknown"
+    auth_limiter.check(f"auth:{client_ip}")
 
     existing = db.exec(select(User).where(User.username ==  body.username)).first()
     if existing:
@@ -106,7 +110,10 @@ def signup(body: SignupRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(body: LoginRequest, db: Session = Depends(get_db)):
+def login(request: Request, body: LoginRequest, db: Session = Depends(get_db)):
+
+    client_ip = request.client.host if request.client else "unknown"
+    auth_limiter.check(f"auth:{client_ip}")
 
     user = db.exec(select(User).where(User.username == body.username)).first()
     if not user or not verify_password(body.password, user.password_hash):

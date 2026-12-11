@@ -2,419 +2,195 @@
 <html lang="en" class="dark">
 
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-    <title>FinOS — Personal Finance, Understood</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
-        rel="stylesheet" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.10.0/dist/tabler-icons.min.css" />
-    <link rel="stylesheet" href="style.css" />
-    <style>
-        /* ── LANDING-ONLY STYLES ── */
-        /* reuses --bg, --s1, --b, --t1/2/3, --ac, --glow-* from style.css */
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>FinOS — Personal Finance & AI Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.10.0/dist/tabler-icons.min.css" />
+  <link rel="stylesheet" href="style.css" />
+  <script>(function () { document.documentElement.className = localStorage.getItem('finos-theme') || 'dark' })();</script>
+  <style>
+    html, body { overflow-y: auto; height: auto; }
+    .l-wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
 
-        body {
-            overflow-y: auto;
-            height: auto;
-        }
+    .l-nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 0; border-bottom: 1px solid var(--b);
+    }
+    .l-brand { display: flex; align-items: center; gap: 10px; }
+    .l-brand-name { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; }
+    .l-brand-sub { font-size: 10px; color: var(--t3); text-transform: uppercase; letter-spacing: 0.8px; }
+    .l-actions { display: flex; gap: 10px; }
 
-        html,
-        body {
-            overflow: visible;
-        }
+    .l-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      text-decoration: none; transition: all var(--tf);
+    }
+    .l-btn.ghost { color: var(--t2); border: 1px solid var(--b); background: var(--s1); }
+    .l-btn.ghost:hover { color: var(--t1); border-color: var(--bh); }
+    .l-btn.solid { background: var(--ac); color: #fff; }
+    .l-btn.solid:hover { opacity: 0.92; }
 
-        .landing-bg {
-            position: fixed;
-            inset: 0;
-            z-index: 0;
-            pointer-events: none;
-            background:
-                radial-gradient(circle at 15% 10%, rgba(139, 92, 246, 0.16), transparent 40%),
-                radial-gradient(circle at 85% 30%, rgba(45, 212, 191, 0.10), transparent 40%),
-                radial-gradient(circle at 50% 90%, rgba(251, 113, 133, 0.08), transparent 45%);
-        }
+    .l-hero {
+      padding: 64px 0 48px;
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 40px; align-items: center;
+    }
+    .l-tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500;
+      color: var(--ac); background: var(--ad); border: 1px solid var(--bh);
+      padding: 4px 10px; border-radius: 6px; margin-bottom: 18px;
+    }
+    .l-hero h1 {
+      font-size: clamp(32px, 4vw, 44px); font-weight: 700; line-height: 1.12;
+      letter-spacing: -1px; margin-bottom: 16px; color: var(--t1);
+    }
+    .l-hero p {
+      font-size: 15px; line-height: 1.65; color: var(--t2);
+      margin-bottom: 28px; max-width: 480px;
+    }
 
-        .landing-nav {
-            position: relative;
-            z-index: 2;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 20px 48px;
-            max-width: 1200px;
-            margin: 0 auto;
-        }
+    /* Terminal/Agent Preview Panel */
+    .l-panel {
+      background: var(--s1); border: 1px solid var(--b); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+    }
+    .l-panel-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-bottom: 1px solid var(--b); background: var(--s2);
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--t3);
+    }
+    .l-panel-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .l-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; border: 1px solid var(--b); border-radius: 8px; background: var(--bg);
+    }
+    .l-cmd { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--t1); }
+    .l-meta { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--green); }
+    .l-meta.llm { color: var(--ac); }
 
-        .landing-logo {
-            display: flex;
-            align-items: center;
-            gap: 10px
-        }
+    .l-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+      padding: 20px 0 56px;
+    }
+    .l-card {
+      background: var(--s1); border: 1px solid var(--b); border-radius: 10px; padding: 20px;
+    }
+    .l-card-ic {
+      width: 34px; height: 34px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--s2); border: 1px solid var(--b); color: var(--ac);
+      font-size: 16px; margin-bottom: 12px;
+    }
+    .l-card h3 { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+    .l-card p { font-size: 12.5px; line-height: 1.55; color: var(--t2); }
 
-        .landing-logo-name {
-            font-size: 16px;
-            font-weight: 700;
-            letter-spacing: -.3px
-        }
+    .l-footer {
+      border-top: 1px solid var(--b); padding: 24px 0 36px;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; color: var(--t3);
+    }
 
-        .landing-logo-sub {
-            font-size: 10px;
-            color: var(--t3);
-            text-transform: uppercase;
-            letter-spacing: .8px
-        }
-
-        .landing-nav-cta {
-            display: flex;
-            gap: 10px
-        }
-
-        .landing-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 9px 20px;
-            border-radius: 99px;
-            font-size: 13px;
-            font-weight: 600;
-            text-decoration: none;
-            transition: all var(--tf);
-        }
-
-        .landing-btn.ghost {
-            color: var(--t2);
-            border: 1px solid var(--b)
-        }
-
-        .landing-btn.ghost:hover {
-            color: var(--t1);
-            background: var(--s2)
-        }
-
-        .landing-btn.solid {
-            background: linear-gradient(135deg, #6366F1, #818CF8);
-            color: #fff;
-            box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
-        }
-
-        .landing-btn.solid:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5)
-        }
-
-        .hero {
-            position: relative;
-            z-index: 2;
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 64px 48px 40px;
-            display: grid;
-            grid-template-columns: 1.1fr 0.9fr;
-            gap: 48px;
-            align-items: center;
-        }
-
-        .hero-eyebrow {
-            display: inline-block;
-            font-size: 11px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: .15em;
-            color: var(--ac);
-            background: var(--ad);
-            padding: 6px 14px;
-            border-radius: 99px;
-            margin-bottom: 18px;
-        }
-
-        .hero h1 {
-            font-size: 44px;
-            font-weight: 700;
-            line-height: 1.12;
-            letter-spacing: -1.2px;
-            margin-bottom: 18px;
-            color: var(--t1);
-        }
-
-        .hero h1 span {
-            background: linear-gradient(135deg, #8B7CF8, #2DD4BF);
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
-        }
-
-        .hero p {
-            font-size: 15px;
-            line-height: 1.65;
-            color: var(--t2);
-            margin-bottom: 32px;
-            max-width: 460px
-        }
-
-        .hero-cta {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap
-        }
-
-        /* hero visual — self-contained mock stat cluster, no screenshot needed */
-        .hero-visual {
-            position: relative
-        }
-
-        .demo-card {
-            background: var(--s1);
-            border: 1px solid var(--b);
-            border-radius: var(--r2);
-            padding: 18px 20px;
-            margin-bottom: 14px;
-            box-shadow: var(--sh);
-        }
-
-        .demo-card.violet {
-            background: linear-gradient(160deg, rgba(139, 92, 246, 0.16), var(--s1) 55%);
-            box-shadow: var(--sh), var(--glow-violet)
-        }
-
-        .demo-card.teal {
-            background: linear-gradient(160deg, rgba(45, 212, 191, 0.14), var(--s1) 55%);
-            box-shadow: var(--sh), var(--glow-teal)
-        }
-
-        .demo-card.coral {
-            background: linear-gradient(160deg, rgba(251, 113, 133, 0.14), var(--s1) 55%);
-            box-shadow: var(--sh), var(--glow-coral)
-        }
-
-        .demo-label {
-            font-size: 10px;
-            font-weight: 500;
-            text-transform: uppercase;
-            letter-spacing: .15em;
-            color: var(--t1);
-            opacity: .4;
-            margin-bottom: 8px
-        }
-
-        .demo-val {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 28px;
-            font-weight: 800;
-            letter-spacing: -.04em;
-            color: var(--t1)
-        }
-
-        .demo-row {
-            display: flex;
-            gap: 14px
-        }
-
-        .demo-row .demo-card {
-            flex: 1
-        }
-
-        /* features */
-        .features {
-            position: relative;
-            z-index: 2;
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 60px 48px
-        }
-
-        .features-hd {
-            text-align: center;
-            margin-bottom: 40px
-        }
-
-        .features-hd h2 {
-            font-size: 28px;
-            font-weight: 700;
-            letter-spacing: -.5px;
-            margin-bottom: 10px
-        }
-
-        .features-hd p {
-            font-size: 14px;
-            color: var(--t2)
-        }
-
-        .feature-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 16px
-        }
-
-        .feature-card {
-            background: var(--s1);
-            border: 1px solid var(--b);
-            border-radius: var(--r2);
-            padding: 22px;
-            box-shadow: var(--sh);
-        }
-
-        .feature-icon {
-            width: 40px;
-            height: 40px;
-            border-radius: 11px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 18px;
-            margin-bottom: 14px;
-        }
-
-        .feature-icon.violet {
-            background: var(--ad);
-            color: var(--ac)
-        }
-
-        .feature-icon.teal {
-            background: rgba(45, 212, 191, 0.14);
-            color: #2DD4BF
-        }
-
-        .feature-icon.coral {
-            background: rgba(251, 113, 133, 0.14);
-            color: #FB7185
-        }
-
-        .feature-icon.amber {
-            background: rgba(251, 191, 36, 0.14);
-            color: #FBBF24
-        }
-
-        .feature-card h3 {
-            font-size: 14.5px;
-            font-weight: 700;
-            margin-bottom: 8px
-        }
-
-        .feature-card p {
-            font-size: 12.5px;
-            line-height: 1.6;
-            color: var(--t2)
-        }
-
-        .landing-footer {
-            position: relative;
-            z-index: 2;
-            text-align: center;
-            padding: 32px 24px 48px;
-            font-size: 11px;
-            color: var(--t3);
-        }
-
-        @media(max-width:900px) {
-            .hero {
-                grid-template-columns: 1fr;
-                padding: 48px 24px
-            }
-
-            .feature-grid {
-                grid-template-columns: repeat(2, 1fr)
-            }
-
-            .landing-nav {
-                padding: 20px 24px
-            }
-        }
-
-        @media(max-width:560px) {
-            .feature-grid {
-                grid-template-columns: 1fr
-            }
-
-            .hero h1 {
-                font-size: 32px
-            }
-        }
-    </style>
+    @media (max-width: 900px) {
+      .l-hero { grid-template-columns: 1fr; padding: 40px 0 32px; }
+      .l-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 560px) {
+      .l-grid { grid-template-columns: 1fr; }
+      .l-footer { flex-direction: column; gap: 8px; }
+    }
+  </style>
 </head>
 
 <body>
-    <div class="landing-bg"></div>
-
-    <nav class="landing-nav">
-        <div class="landing-logo">
-            <div class="logo-icon"><i class="ti ti-chart-arrows-vertical"></i></div>
-            <div>
-                <div class="landing-logo-name">FinOS</div>
-                <div class="landing-logo-sub">Personal Finance</div>
-            </div>
+  <div class="l-wrap">
+    <nav class="l-nav">
+      <div class="l-brand">
+        <div class="logo-icon"><i class="ti ti-chart-arrows-vertical"></i></div>
+        <div>
+          <div class="l-brand-name">FinOS</div>
+          <div class="l-brand-sub">Personal Finance</div>
         </div>
-        <div class="landing-nav-cta">
-            <a href="app.html" class="landing-btn ghost">Login</a>
-            <a href="app.html" class="landing-btn solid">Get Started</a>
-        </div>
+      </div>
+      <div class="l-actions">
+        <a href="app.html" class="l-btn ghost">Login</a>
+        <a href="app.html" class="l-btn solid">Open App</a>
+      </div>
     </nav>
 
-    <section class="hero">
-        <div class="hero-copy">
-            <span class="hero-eyebrow">AI-Powered Personal Finance</span>
-            <h1>Your money, <span>understood</span> — not just tracked.</h1>
-            <p>FinOS pairs a live dashboard with a conversational AI assistant that actually knows your transactions.
-                Ask it questions in plain language, or just watch the numbers move.</p>
-            <div class="hero-cta">
-                <a href="app.html" class="landing-btn solid"><i class="ti ti-rocket"></i> Get Started Free</a>
-                <a href="app.html" class="landing-btn ghost">Login to your account</a>
-            </div>
+    <section class="l-hero">
+      <div>
+        <div class="l-tag">FASTAPI · SQLITE WAL · GROQ SSE</div>
+        <h1>Personal finance with a live dashboard and a deterministic AI router.</h1>
+        <p>
+          Log transactions via forms or plain language—both write through the same validated service layer.
+          Simple commands resolve locally with zero LLM tokens; complex analytics stream over SSE.
+        </p>
+        <div class="l-actions">
+          <a href="app.html" class="l-btn solid"><i class="ti ti-arrow-right"></i> Launch Workspace</a>
+          <a href="/docs" class="l-btn ghost"><i class="ti ti-api"></i> API Docs</a>
         </div>
-        <div class="hero-visual">
-            <div class="demo-card violet">
-                <div class="demo-label">Total Balance</div>
-                <div class="demo-val">₹24,650.00</div>
-            </div>
-            <div class="demo-row">
-                <div class="demo-card teal">
-                    <div class="demo-label">Income</div>
-                    <div class="demo-val">₹32,000</div>
-                </div>
-                <div class="demo-card coral">
-                    <div class="demo-label">Expenses</div>
-                    <div class="demo-val">₹7,350</div>
-                </div>
-            </div>
+      </div>
+
+      <div class="l-panel">
+        <div class="l-panel-hd">
+          <span>agent/orchestrator.py</span>
+          <span>3-tier routing</span>
         </div>
+        <div class="l-panel-body">
+          <div class="l-row">
+            <span class="l-cmd">&gt; "balance"</span>
+            <span class="l-meta">pattern_matcher · 0 tokens</span>
+          </div>
+          <div class="l-row">
+            <span class="l-cmd">&gt; "spent 250 on food"</span>
+            <span class="l-meta">pattern_matcher · 0 tokens</span>
+          </div>
+          <div class="l-row">
+            <span class="l-cmd">&gt; "delete last food"</span>
+            <span class="l-meta">state_machine · confirm</span>
+          </div>
+          <div class="l-row">
+            <span class="l-cmd">&gt; "compare this vs last month"</span>
+            <span class="l-meta llm">llm · tool_call + SSE</span>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <section class="features">
-        <div class="features-hd">
-            <h2>Everything a spreadsheet can't do</h2>
-            <p>Built on a custom agent loop — pattern matching for instant answers, an LLM for everything else.</p>
-        </div>
-        <div class="feature-grid">
-            <div class="feature-card">
-                <div class="feature-icon violet"><i class="ti ti-sparkles"></i></div>
-                <h3>AI Assistant</h3>
-                <p>15 tools across a pattern matcher and an LLM agent — ask about spending, add transactions, or query
-                    your budget in plain language.</p>
-            </div>
-            <div class="feature-card">
-                <div class="feature-icon teal"><i class="ti ti-bulb"></i></div>
-                <h3>Smart Insights</h3>
-                <p>6 pattern detectors surface unusual spending, category spikes, and monthly trends automatically — no
-                    setup required.</p>
-            </div>
-            <div class="feature-card">
-                <div class="feature-icon amber"><i class="ti ti-target"></i></div>
-                <h3>Budget Tracking</h3>
-                <p>Set monthly limits per category, track usage in real time, and get alerted before you go over.</p>
-            </div>
-            <div class="feature-card">
-                <div class="feature-icon coral"><i class="ti ti-download"></i></div>
-                <h3>Your Data, Exportable</h3>
-                <p>Download your full transaction history as CSV, JSON, or Excel — anytime, no lock-in.</p>
-            </div>
-        </div>
+    <section class="l-grid">
+      <div class="l-card">
+        <div class="l-card-ic"><i class="ti ti-route"></i></div>
+        <h3>3-Tier Agent Loop</h3>
+        <p>SQLite-backed confirmation state machine, regex fast path, and intent-filtered 16-tool Groq calling.</p>
+      </div>
+      <div class="l-card">
+        <div class="l-card-ic"><i class="ti ti-chart-bar"></i></div>
+        <h3>Analytics & Forecast</h3>
+        <p>Period summaries, category breakdowns, 3-month spend forecast, and 4 financial health sub-scores.</p>
+      </div>
+      <div class="l-card">
+        <div class="l-card-ic"><i class="ti ti-bulb"></i></div>
+        <h3>6 Pattern Detectors</h3>
+        <p>Automatic detection for spending spikes, recurring subscriptions, weekend ratios, and lifestyle creep.</p>
+      </div>
+      <div class="l-card">
+        <div class="l-card-ic"><i class="ti ti-download"></i></div>
+        <h3>Full Data Portability</h3>
+        <p>Export filtered transaction history anytime in CSV, JSON, or styled Excel (.xlsx) format.</p>
+      </div>
     </section>
 
-    <footer class="landing-footer">
-        © 2026 FinOS · Personal Finance Platform
+    <footer class="l-footer">
+      <span>FinOS · Personal Finance Platform</span>
+      <span>Self-hosted · SQLite + FastAPI</span>
     </footer>
+  </div>
 </body>
 
 </html>

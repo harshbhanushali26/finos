@@ -10,7 +10,6 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
     rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.10.0/dist/tabler-icons.min.css" />
   <link rel="stylesheet" href="style.css" />
@@ -206,7 +205,7 @@
                 <div class="mcard-badge up"><i class="ti ti-trending-up"></i> <span id="badgeBalance">—</span></div>
                 <div class="mcard-label">Total Balance</div>
                 <div class="mcard-val" id="metricBalance">—</div>
-                <div class="mcard-sub">all time · net position</div>
+                <div class="mcard-sub" id="metricBalanceSub">this month</div>
               </div>
               <div class="mcard inc">
                 <i class="ti ti-cash mcard-bg-icon"></i>
@@ -516,7 +515,7 @@
                 </thead>
                 <tbody id="txnBody">
                   <tr>
-                    <td colspan="6" class="tbl-empty">Loading…</td>
+                    <td colspan="7" class="tbl-empty">Loading…</td>
                   </tr>
                 </tbody>
               </table>

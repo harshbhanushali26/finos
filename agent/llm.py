@@ -61,12 +61,6 @@ def run(user_message: str, session) -> str:
     tool_call_count = 0
     errors = []
 
-    force_tool_name = None
-    if intent == "delete":
-        force_tool_name = "stage_delete"
-    elif intent == "update":
-        force_tool_name = "stage_update"
-
     tools_called: list[str] = []
     prompt_tokens = 0
     completion_tokens = 0
@@ -75,12 +69,7 @@ def run(user_message: str, session) -> str:
         while tool_call_count < MAX_TOOL_CALLS:
 
             try:
-                if tool_call_count > 0:
-                    choice = "none"
-                elif force_tool_name:
-                    choice = {"type": "function", "function": {"name": force_tool_name}}
-                else:
-                    choice = "auto"
+                choice = "none" if tool_call_count > 0 else "auto"
 
                 client = get_groq_client()
                 response = client.chat.completions.create(
@@ -179,7 +168,7 @@ def run(user_message: str, session) -> str:
 
 
 def run_stream(user_message: str, session):
-    """Generator yielding text chunks; streams the final LLM turn token-by-token."""
+    """Generator yielding response chunks; supports multi-round tool calls up to MAX_TOOL_CALLS."""
     session.trim_old_tool_results()
     if session.message_count > MAX_HISTORY_MESSAGES:
         session.clear_history()
@@ -200,74 +189,70 @@ def run_stream(user_message: str, session):
         client = get_groq_client()
 
         while tool_call_count < MAX_TOOL_CALLS:
-            if tool_call_count == 0:
-                response = client.chat.completions.create(
-                    model=MODEL,
-                    messages=session.get_history(),
-                    tools=tools,
-                    tool_choice="auto",
-                    parallel_tool_calls=False,
-                    temperature=GROQ_TEMPERATURE,
-                    max_tokens=MAX_TOKENS,
-                )
-                if getattr(response, "usage", None):
-                    prompt_tokens += response.usage.prompt_tokens or 0
-                    completion_tokens += response.usage.completion_tokens or 0
+            response = client.chat.completions.create(
+                model=MODEL,
+                messages=session.get_history(),
+                tools=tools,
+                tool_choice="auto",
+                parallel_tool_calls=False,
+                temperature=GROQ_TEMPERATURE,
+                max_tokens=MAX_TOKENS,
+            )
+            if getattr(response, "usage", None):
+                prompt_tokens += response.usage.prompt_tokens or 0
+                completion_tokens += response.usage.completion_tokens or 0
 
-                message = response.choices[0].message
-                if not message.tool_calls:
-                    text = message.content or "I couldn't generate a response."
-                    session.add_message("assistant", text)
-                    yield text
+            message = response.choices[0].message
+            if not message.tool_calls:
+                text = message.content or "I couldn't generate a response."
+                session.add_message("assistant", text)
+                yield text
+                return
+
+            session.add_assistant_message(message)
+            for tc in message.tool_calls:
+                tool_call_count += 1
+                tools_called.append(tc.function.name)
+                try:
+                    args = json.loads(tc.function.arguments)
+                    result = registry.execute(tc.function.name, args, session)
+                except Exception as e:
+                    result = f"Tool {tc.function.name} failed: {e}"
+                session.add_tool_result(tc.id, tc.function.name, result)
+
+                if tc.function.name in ("stage_delete", "stage_update") and not result.startswith("Error"):
+                    session.add_message("assistant", result)
+                    yield result
                     return
 
-                session.add_assistant_message(message)
-                for tc in message.tool_calls:
-                    tool_call_count += 1
-                    tools_called.append(tc.function.name)
-                    try:
-                        args = json.loads(tc.function.arguments)
-                        result = registry.execute(tc.function.name, args, session)
-                    except Exception as e:
-                        result = f"Tool {tc.function.name} failed: {e}"
-                    session.add_tool_result(tc.id, tc.function.name, result)
+        # Max tool calls reached — stream final summary with tool_choice="none"
+        stream = client.chat.completions.create(
+            model=MODEL,
+            messages=session.get_history(),
+            tools=tools,
+            tool_choice="none",
+            temperature=GROQ_TEMPERATURE,
+            max_tokens=MAX_TOKENS,
+            stream=True,
+        )
+        chunks: list[str] = []
+        for event in stream:
+            delta = event.choices[0].delta.content if event.choices else None
+            if delta:
+                chunks.append(delta)
+                yield delta
 
-                    if tc.function.name in ("stage_delete", "stage_update") and not result.startswith("Error"):
-                        session.add_message("assistant", result)
-                        yield result
-                        return
-            else:
-                stream = client.chat.completions.create(
-                    model=MODEL,
-                    messages=session.get_history(),
-                    tools=tools,
-                    tool_choice="none",
-                    temperature=GROQ_TEMPERATURE,
-                    max_tokens=MAX_TOKENS,
-                    stream=True,
-                )
-                chunks: list[str] = []
-                for event in stream:
-                    if getattr(event, "usage", None):
-                        prompt_tokens += event.usage.prompt_tokens or 0
-                        completion_tokens += event.usage.completion_tokens or 0
-                    delta = event.choices[0].delta.content if event.choices else None
-                    if delta:
-                        chunks.append(delta)
-                        yield delta
-
-                full_text = "".join(chunks) or "Done."
-                session.add_message("assistant", full_text)
-                return
+        full_text = "".join(chunks) or "Done."
+        session.add_message("assistant", full_text)
 
     except RuntimeError:
         yield "AI assistant is not configured (missing GROQ_API_KEY)."
+    except BadRequestError as e:
+        yield f"Request failed: {e}"
     except (RateLimitError, APITimeoutError, APIConnectionError):
         yield "The AI service is temporarily busy or unreachable — please try again in a moment."
     except APIStatusError:
         yield "The AI service returned an unexpected error — please try again."
-    except BadRequestError as e:
-        yield f"Request failed: {e}"
     finally:
         session.last_meta = {
             "intent": intent,
@@ -275,4 +260,3 @@ def run_stream(user_message: str, session):
             "prompt_tokens": prompt_tokens,
             "completion_tokens": completion_tokens,
         }
-        

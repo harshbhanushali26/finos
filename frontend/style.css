@@ -740,3 +740,101 @@
   html.light .bcat-card, html.light .budget-hero, html.light .auth-card {
     border-top: 1px solid rgba(15,23,42,0.06);
   }
+
+
+:root {
+  --r: 8px;
+  --r2: 10px;
+  --r3: 12px;
+}
+
+/* 1. Crisp flat surfaces & uniform 1px borders (no neon glow or gradient washes) */
+.mcard, .mcard.bal, .mcard.inc, .mcard.exp, .mcard.today,
+html.light .mcard.bal, html.light .mcard.inc, html.light .mcard.exp, html.light .mcard.today,
+.chart-card, .sec-card, .health-card, .forecast-card,
+.budget-mini, .cat-mini, .form-card, html.light .form-card,
+.bcat-card, html.light .bcat-card, .budget-hero, html.light .budget-hero,
+.auth-card, html.light .auth-card {
+  background: var(--s1);
+  border: 1px solid var(--b);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.donut-wrap { filter: none; }
+
+/* 2. Tabular numbers & clamped metric sizes (no wrapping on large INR amounts) */
+.mcard-val, .amt, .bcat-spent, .bh-amount, .forecast-val, .health-val {
+  font-variant-numeric: tabular-nums;
+}
+.mcard-val { font-size: clamp(22px, 2.2vw, 28px); font-weight: 700; }
+.bh-amount { font-size: clamp(28px, 3vw, 36px); font-weight: 700; }
+
+/* 3. Always-discoverable table/card actions & keyboard focus */
+.row-action, .bcat-edit { opacity: 0.55; }
+.row-action:hover, .bcat-edit:hover { opacity: 1; }
+
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+
+/* 4. Docked chat drawer on desktop instead of floating over widgets */
+@media (min-width: 901px) {
+  .chat-window {
+    top: var(--th);
+    right: 0;
+    bottom: 0;
+    height: calc(100vh - var(--th));
+    width: 390px;
+    border-radius: 0;
+    border-right: none;
+    border-bottom: none;
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.22);
+    transform: translateX(100%);
+  }
+  .chat-window.hidden {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  .chat-window:not(.hidden) {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  .main { transition: margin-right var(--tm); }
+  body.chat-open .main { margin-right: 390px; }
+}
+
+/* 5. Chat markdown & confirmation quick-reply pills */
+.mbubble code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(128, 128, 128, 0.16);
+}
+.chat-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.qpill {
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--bh);
+  background: var(--ad);
+  color: var(--ac);
+  transition: all var(--tf);
+}
+.qpill:hover {
+  background: var(--ac);
+  color: #fff;
+}
+
+.f-select, .fselect {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.filter-bar { flex-wrap: wrap; }

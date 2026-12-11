@@ -14,30 +14,42 @@ duplicated identically across callers.
 """
 
 from datetime import date as dt_date
-from sqlmodel import select
+from sqlmodel import select, func
 
 from core.models import Category, PaymentMethod, Transaction
 
 
-def category_exists(db, user_id: int, name: str, type_: str) -> bool:
-    """True if a category with this name/type already exists for the user."""
-    return db.exec(
+def resolve_category_name(db, user_id: int, name: str, type_: str) -> str | None:
+    """Return canonical category name (case-insensitive match) or None."""
+    cat = db.exec(
         select(Category).where(
             Category.user_id == user_id,
-            Category.name == name,
+            func.lower(Category.name) == name.strip().lower(),
             Category.type == type_,
         )
-    ).first() is not None
+    ).first()
+    return cat.name if cat else None
+
+
+def resolve_payment_method_name(db, user_id: int, name: str) -> str | None:
+    """Return canonical payment method name (case-insensitive match) or None."""
+    pm = db.exec(
+        select(PaymentMethod).where(
+            PaymentMethod.user_id == user_id,
+            func.lower(PaymentMethod.name) == name.strip().lower(),
+        )
+    ).first()
+    return pm.name if pm else None
+
+
+def category_exists(db, user_id: int, name: str, type_: str) -> bool:
+    """True if a category with this name/type already exists for the user."""
+    return resolve_category_name(db, user_id, name, type_) is not None
 
 
 def payment_method_exists(db, user_id: int, name: str) -> bool:
     """True if a payment method with this name already exists for the user."""
-    return db.exec(
-        select(PaymentMethod).where(
-            PaymentMethod.user_id == user_id,
-            PaymentMethod.name == name,
-        )
-    ).first() is not None
+    return resolve_payment_method_name(db, user_id, name) is not None
 
 
 def find_duplicate(db, user_id: int, type_: str, amount: float,

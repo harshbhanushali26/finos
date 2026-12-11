@@ -10,7 +10,7 @@ Rule: SQLModel tables define what the DB stores.
 
 from datetime import datetime, date as dt_date
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 # ── Auth ───────────────────────────────────────────────────────────────────
@@ -123,7 +123,7 @@ class ChartPoint(BaseModel):
 
 class BudgetSet(BaseModel):
     category: str
-    monthly_limit: float
+    monthly_limit: float = Field(gt=0, description="Monthly limit must be greater than zero")
 
 
 class BudgetStatusItem(BaseModel):

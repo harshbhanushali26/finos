@@ -10,38 +10,30 @@ DELETE_KEYWORDS    = {"delete", "remove", "cancel"}
 UPDATE_KEYWORDS    = {"update", "change", "edit", "fix", "correct", "modify"}
 ADD_KEYWORDS       = {"add", "spent", "paid", "pay", "bought", "buy",
                         "got", "received", "earned", "credited"}
-BUDGET_KEYWORDS    = {"budget", "overspend", "overspending", "limit", "afford"}
+BUDGET_KEYWORDS    = {"budget", "budgets", "overspend", "overspending", "limit", "afford"}
 SETTINGS_KEYWORDS  = {"config", "preference", "currency", "set income", "monthly income"}
 ANALYTICS_KEYWORDS = {"top", "breakdown", "compare", "pattern", "trend",
                         "analysis", "most", "least", "highest", "lowest"}
 VIEW_KEYWORDS      = {"show", "view", "list", "display", "transactions",
                         "summary", "how much", "this month", "last month"}
-
+QUESTION_PREFIXES = ("how ", "what ", "why ", "when ", "where ", "which ", "did i ", "do i ", "am i ", "can i ")
 
 def classify_intent(message: str) -> str:
-    """Classify user message into one of 8 intent categories.
+    """Classify user message into one of 8 intent categories."""
+    normalized = message.lower().strip()
+    words = set(re.sub(r"[^\w\s]", "", normalized).split())
+    is_question = "?" in normalized or normalized.startswith(QUESTION_PREFIXES)
 
-    Args:
-        message: Raw user message
-
-    Returns:
-        Intent string — one of: delete, update, add, budget,
-        settings, analytics, view, unknown
-    """
-    normalized = message.lower()
-    words      = set(re.sub(r"[^\w\s]", "", normalized).split())
-
-    if words & DELETE_KEYWORDS:
+    if (words & DELETE_KEYWORDS) and not is_question:
         return "delete"
 
-        # multi-word phrases — can't use set intersection
     if any(phrase in normalized for phrase in SETTINGS_KEYWORDS):
         return "settings"
 
-    if words & UPDATE_KEYWORDS:
+    if (words & UPDATE_KEYWORDS) and not is_question:
         return "update"
 
-    if words & ADD_KEYWORDS:
+    if (words & ADD_KEYWORDS) and not is_question:
         return "add"
 
     if words & BUDGET_KEYWORDS:
@@ -50,7 +42,7 @@ def classify_intent(message: str) -> str:
     if words & ANALYTICS_KEYWORDS:
         return "analytics"
 
-    if any(phrase in normalized for phrase in VIEW_KEYWORDS):
+    if any(phrase in normalized for phrase in VIEW_KEYWORDS) or (is_question and (words & ADD_KEYWORDS)):
         return "view"
 
     return "unknown"

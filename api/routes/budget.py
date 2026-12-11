@@ -11,15 +11,16 @@ from calendar import monthrange
 from datetime import date as dt_date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, HTTPException
 from sqlmodel import Session
 
 from api.deps import get_current_user, get_db
 from api.schemas import BudgetSet, BudgetStatusItem
 from core.models import Budget, User
-from core.utils import current_month_range
+from core.utils import current_month_range, month_range
 from core.shared_analytics import category_breakdown
 from core.shared_budget import get_user_budgets, get_budget_for_category
+from core import shared_txns
 
 router = APIRouter(prefix="/budget", tags=["budget"])
 
@@ -39,20 +40,26 @@ def set_budget(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    existing = get_budget_for_category(db, current_user.id, body.category)
+    canonical_cat = shared_txns.resolve_category_name(db, current_user.id, body.category, "expense")
+    if not canonical_cat:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Expense category '{body.category}' does not exist.",
+        )
 
+    existing = get_budget_for_category(db, current_user.id, canonical_cat)
     if existing:
         existing.monthly_limit = body.monthly_limit
         db.add(existing)
     else:
         db.add(Budget(
             user_id=current_user.id,
-            category=body.category,
+            category=canonical_cat,
             monthly_limit=body.monthly_limit,
         ))
 
     db.commit()
-    return body
+    return BudgetSet(category=canonical_cat, monthly_limit=body.monthly_limit)
 
 
 @router.get("/status", response_model=list[BudgetStatusItem])
@@ -62,9 +69,13 @@ def budget_status(
     db: Session = Depends(get_db),
 ):
     if month:
-        y, m = int(month.split("-")[0]), int(month.split("-")[1])
-        last = monthrange(y, m)[1]
-        start, end = dt_date(y, m, 1), dt_date(y, m, last)
+        try:
+            start, end = month_range(month)
+        except (ValueError, IndexError):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="month must be in YYYY-MM format",
+            )
     else:
         start, end = current_month_range()
 

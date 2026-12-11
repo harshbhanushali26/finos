@@ -115,6 +115,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   await checkAuth();
 });
 
+document.addEventListener('click', (e) => {
+  const catBtn = e.target.closest('[data-del-cat]');
+  if (catBtn) return deleteManageCategory(Number(catBtn.dataset.delCat), catBtn.dataset.name);
+  const pmBtn = e.target.closest('[data-del-pm]');
+  if (pmBtn) return deleteManagePaymentMethod(Number(pmBtn.dataset.delPm), pmBtn.dataset.name);
+  const budBtn = e.target.closest('[data-edit-budget]');
+  if (budBtn) return openEditBudget(budBtn.dataset.editBudget, Number(budBtn.dataset.limit));
+});
+
 // ── AUTH ──
 async function checkAuth() {
   if (authToken) {
@@ -380,11 +389,13 @@ async function loadMetrics() {
     if (currentPeriod==='yearly')  url += `&year=${year}`;
     const s = await apiFetch(url);
     if (s) {
-      setEl('metricBalance', fmt(s.balance ?? ((s.income||0)-(s.expense||0))));
+      const bal = s.balance ?? ((s.income || 0) - (s.expense || 0));
+      setEl('metricBalance', fmt(bal));
+      setEl('badgeBalance', bal >= 0 ? 'Surplus' : 'Deficit');
       setEl('metricIncome',  fmt(s.income||0));
       setEl('metricExpense', fmt(s.expense||0));
       const lbl = {weekly:'this week',monthly:'this month',yearly:'this year'}[currentPeriod];
-      setEl('metricIncomeSub', lbl); setEl('metricExpenseSub', lbl);
+      setEl('metricIncomeSub', lbl); setEl('metricExpenseSub', lbl); setEl('metricBalanceSub', lbl);
     }
     const td = await apiFetch(`${API}/transactions/?limit=200&offset=0&date_from=${today}&date_to=${today}`);
     if (td) {
@@ -452,7 +463,6 @@ async function loadCategoryBreakdown() {
 
 function updateScopeLabels() {
   const lbl = {weekly:'this week',monthly:'this month',yearly:'this year'}[currentPeriod];
-  setEl('catMiniScope', lbl);
   setEl('donutScope', lbl);
   setEl('barChartSub', currentPeriod==='yearly' ? 'Each bar = one month this year' : currentPeriod==='monthly' ? 'Each bar = one day this month' : 'Each bar = one day this week');
 }
@@ -545,19 +555,6 @@ function checkBudgetAlerts(data) {
 }
 
 
-function renderCatMini(top5, total) {
-  const el = document.getElementById('catMiniList');
-  if (!top5.length || !total) { el.innerHTML = '<div style="font-size:12px;color:var(--t3)">No data</div>'; return; }
-  el.innerHTML = top5.map((d,i)=>`
-    <div class="cat-mini-row">
-      <div class="cat-mini-left">
-        <div class="cat-dot" style="background:${CAT_COLORS[i]}"></div>
-        <span class="cat-name">${esc(d.category)}</span>
-      </div>
-      <div class="cat-bar-wrap"><div class="cat-bar-fill" style="background:${CAT_COLORS[i]};width:${((d.total/total)*100).toFixed(0)}%"></div></div>
-      <span class="cat-pct">${((d.total/total)*100).toFixed(0)}%</span>
-    </div>`).join('');
-}
 
 
 // ── RECENT TXNS ──
@@ -750,7 +747,7 @@ async function loadManageCategories() {
           <div class="setting-label">${esc(c.name)}</div>
           <div class="setting-sub">${c.type}${c.is_default?' · default':''}</div>
         </div>
-        <button class="btn-danger" onclick="deleteManageCategory(${c.id},'${esc(c.name)}')"><i class="ti ti-trash"></i></button>
+        <button class="btn-danger" data-del-cat="${c.id}" data-name="${esc(c.name)}"><i class="ti ti-trash"></i></button>
       </div>`).join('');
   } catch(e) {}
 }
@@ -789,7 +786,7 @@ async function loadManagePaymentMethods() {
           <div class="setting-label">${esc(p.name)}</div>
           <div class="setting-sub">${p.is_default?'default':''}</div>
         </div>
-        <button class="btn-danger" onclick="deleteManagePaymentMethod(${p.id},'${esc(p.name)}')"><i class="ti ti-trash"></i></button>
+        <button class="btn-danger" data-del-pm="${p.id}" data-name="${esc(p.name)}"><i class="ti ti-trash"></i></button>
       </div>`).join('');
   } catch(e) {}
 }
@@ -976,8 +973,11 @@ function renderBudgetHero(data) {
   const spent = data.reduce((a,b)=>a+(b.spent||0),0);
   const pct   = total>0 ? Math.min((spent/total)*100,100) : 0;
   const days  = daysLeft();
+  const rem = total - spent;
   setEl('bhAmount', fmt(total));
-  setEl('bhRemaining', `You have ${fmt(total-spent)} remaining for the next ${days} days`);
+  setEl('bhRemaining', rem >= 0
+  ? `You have ${fmt(rem)} remaining for the next ${days} days`
+  : `Over budget by ${fmt(Math.abs(rem))} with ${days} days left`);
   setEl('bhPct', `${pct.toFixed(0)}% Used`);
   const fill = document.getElementById('bhBarFill');
   if (fill) fill.style.width = pct+'%';
@@ -1006,7 +1006,7 @@ function renderBudgetGrid(data) {
               <div class="bcat-type">Monthly limit</div>
             </div>
           </div>
-          <button class="bcat-edit" onclick="openEditBudget('${esc(b.category)}',${b.monthly_limit})" title="Edit"><i class="ti ti-pencil"></i></button>
+          <button class="bcat-edit" data-edit-budget="${esc(b.category)}" data-limit="${b.monthly_limit}" title="Edit"><i class="ti ti-pencil"></i></button>
         </div>
         <div class="bcat-amounts">
           <span class="bcat-pct-badge ${badgeCls}" style="float:right;margin-top:2px">${pct.toFixed(0)}%</span>
@@ -1094,7 +1094,10 @@ async function doExport(fmt_) {
 }
 
 // ── CHAT ──
-function toggleChat() { document.getElementById('chatWindow').classList.toggle('hidden'); }
+function toggleChat() {
+  const hidden = document.getElementById('chatWindow').classList.toggle('hidden');
+  document.body.classList.toggle('chat-open', !hidden);
+}
 
 function sendChip(el) {
   document.getElementById('chatInput').value = el.textContent.trim();
@@ -1128,12 +1131,12 @@ async function sendMsg() {
       for (const line of dec.decode(value,{stream:true}).split('\n')) {
         if (!line.startsWith('data:')) continue;
         const d = line.startsWith('data: ') ? line.slice(6) : line.slice(5);
-        if (d==='[DONE]') { chatHistory.push({role:'assistant',content:full}); input.disabled=false; document.getElementById('chatSendBtn').disabled=false; input.focus(); return; }
+        if (d==='[DONE]') { chatHistory.push({role:'assistant',content:full}); input.disabled=false; document.getElementById('chatSendBtn').disabled=false; input.focus(); if (bubble) renderQuickActions(bubble, full.replace(/\\n/g, '\n')); return; }
         if (!d) continue;
         if (!bubble) bubble = createBubble();
         full+=d;
         console.log('RAW:', JSON.stringify(full));
-        bubble.querySelector('.mbubble').textContent = full.replace(/\\n/g, '\n');
+        bubble.querySelector('.mbubble').innerHTML = formatChatHtml(full.replace(/\\n/g, '\n'));
         scrollChat();
       }
     }
@@ -1143,10 +1146,46 @@ async function sendMsg() {
   input.disabled=false; document.getElementById('chatSendBtn').disabled=false; input.focus();
 }
 
+function formatChatHtml(raw) {
+  let html = esc(raw);
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  return html;
+}
+
+function renderQuickActions(bubbleEl, text) {
+  const existing = bubbleEl.querySelector('.chat-quick-actions');
+  if (existing) existing.remove();
+  const lower = text.toLowerCase();
+  let choices = [];
+  if (lower.includes('reply yes to confirm') || lower.includes('yes to confirm or no')) {
+    choices = ['yes', 'no'];
+  } else if (lower.includes('reply with a number')) {
+    const nums = [...text.matchAll(/^(\d+)\.\s/gm)].map(m => m[1]).slice(0, 5);
+    choices = [...nums, 'cancel'];
+  }
+  if (!choices.length) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'chat-quick-actions';
+  choices.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'qpill';
+    btn.textContent = c;
+    btn.onclick = () => {
+      document.getElementById('chatInput').value = c;
+      sendMsg();
+    };
+    wrap.appendChild(btn);
+  });
+  bubbleEl.appendChild(wrap);
+}
+
+
 function appendMsg(role, text) {
   const el = document.createElement('div');
   el.className = `cmsg ${role}`;
-  el.innerHTML = `<div class="mbubble">${esc(text)}</div><div class="mtime">${fmtTime()}</div>`;
+  el.innerHTML = `<div class="mbubble">${role === 'ai' ? formatChatHtml(text) : esc(text)}</div><div class="mtime">${fmtTime()}</div>`;
+if (role === 'ai') renderQuickActions(el, text);
   document.getElementById('chatMsgs').appendChild(el);
   scrollChat();
 }
@@ -1360,7 +1399,11 @@ async function apiDel(url) {
 }
 
 // ── UTILS ──
-function fmt(n) { return '₹'+Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmt(n) {
+  const num = Number(n);
+  const abs = Math.abs(num).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return num < 0 ? `-₹${abs}` : `₹${abs}`;
+}
 function fmtDate(d) { if(!d)return'—'; return new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}); }
 function fmtTime() { return new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true}); }
 function esc(s) {

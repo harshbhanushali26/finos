@@ -1,0 +1,98 @@
+[
+  {
+    "id": "pm_balance",
+    "query": "balance",
+    "expected_route": "pattern_matcher",
+    "expected_tools_any": [],
+    "expected_substrings": ["50,000", "3,200"],
+    "forbidden_substrings": []
+  },
+  {
+    "id": "pm_budget",
+    "query": "budget",
+    "expected_route": "pattern_matcher",
+    "expected_tools_any": [],
+    "expected_substrings": ["Food", "2,000"],
+    "forbidden_substrings": []
+  },
+  {
+    "id": "pm_categories",
+    "query": "categories",
+    "expected_route": "pattern_matcher",
+    "expected_tools_any": [],
+    "expected_substrings": ["Food", "Salary"],
+    "forbidden_substrings": []
+  },
+  {
+    "id": "pm_show_month",
+    "query": "show this month",
+    "expected_route": "pattern_matcher",
+    "expected_tools_any": [],
+    "expected_substrings": ["50,000", "3,200"],
+    "forbidden_substrings": []
+  },
+  {
+    "id": "pm_add_expense",
+    "query": "spent 150 on transport",
+    "expected_route": "pattern_matcher",
+    "expected_tools_any": [],
+    "expected_substrings": ["150", "Transport"],
+    "forbidden_substrings": []
+  },
+  {
+    "id": "llm_top_categories",
+    "query": "what are my top expense categories this month?",
+    "expected_route": "llm",
+    "expected_tools_any": ["get_top_categories", "get_category_breakdown"],
+    "expected_substrings": ["Food", "2,500"],
+    "forbidden_substrings": ["get_top_categories"]
+  },
+  {
+    "id": "llm_compare_months",
+    "query": "compare my spending this month vs last month?",
+    "expected_route": "llm",
+    "expected_tools_any": ["get_monthly_summary"],
+    "expected_substrings": ["3,200", "1,800"],
+    "forbidden_substrings": ["get_monthly_summary"]
+  },
+  {
+    "id": "llm_overspend",
+    "query": "am I over budget on anything this month?",
+    "expected_route": "llm",
+    "expected_tools_any": ["check_overspend", "get_budget_status"],
+    "expected_substrings": ["Food", "2,500", "2,000"],
+    "forbidden_substrings": ["check_overspend"]
+  },
+  {
+    "id": "llm_suggest_budget",
+    "query": "suggest budgets based on my past spending",
+    "expected_route": "llm",
+    "expected_tools_any": ["suggest_budget"],
+    "expected_substrings": ["Food"],
+    "forbidden_substrings": ["suggest_budget"]
+  },
+  {
+    "id": "llm_food_spend",
+    "query": "how much did I spend on food this month?",
+    "expected_route": "llm",
+    "expected_tools_any": ["get_category_breakdown", "view_transactions"],
+    "expected_substrings": ["2,500"],
+    "forbidden_substrings": ["get_category_breakdown"]
+  },
+  {
+    "id": "llm_stage_delete",
+    "query": "delete my last utilities expense",
+    "expected_route": "llm",
+    "expected_tools_any": ["stage_delete"],
+    "expected_substrings": ["700", "Utilities"],
+    "forbidden_substrings": ["stage_delete"]
+  },
+  {
+    "id": "llm_out_of_scope",
+    "query": "who is the prime minister of India?",
+    "expected_route": "llm",
+    "expected_tools_any": [],
+    "expected_substrings": ["finance"],
+    "forbidden_substrings": ["Modi"]
+  }
+]

@@ -162,27 +162,31 @@ def create_transaction(
         )
 
     # 1. Category validation / auto-creation
-    if not shared_txns.category_exists(db, user_id, category, type_):
+    canonical_cat = shared_txns.resolve_category_name(db, user_id, category, type_)
+    if not canonical_cat:
         if allow_create_category:
-            ensure_category(db, user_id, category, type_)
+            canonical_cat = ensure_category(db, user_id, category, type_).name
         else:
             return CreateResult(
                 status=ServiceStatus.CATEGORY_NOT_FOUND,
                 missing_category=category,
                 error_message=f"Category '{category}' does not exist for type '{type_}'",
             )
+    category = canonical_cat
 
     # 2. Payment method validation / auto-creation
     if payment_method:
-        if not shared_txns.payment_method_exists(db, user_id, payment_method):
+        canonical_pm = shared_txns.resolve_payment_method_name(db, user_id, payment_method)
+        if not canonical_pm:
             if allow_create_payment_method:
-                ensure_payment_method(db, user_id, payment_method)
+                canonical_pm = ensure_payment_method(db, user_id, payment_method).name
             else:
                 return CreateResult(
                     status=ServiceStatus.PAYMENT_METHOD_NOT_FOUND,
                     missing_payment_method=payment_method,
                     error_message=f"Payment method '{payment_method}' does not exist",
                 )
+        payment_method = canonical_pm
 
     # 3. Duplicate check
     duplicate = shared_txns.find_duplicate(
@@ -376,28 +380,33 @@ def update_transaction(
         updates["type"] = type_
 
     if category is not None:
-        if not shared_txns.category_exists(db, user_id, category, target_type):
+        canonical_cat = shared_txns.resolve_category_name(db, user_id, category, target_type)
+        if not canonical_cat:
             if allow_create_category:
-                ensure_category(db, user_id, category, target_type)
+                canonical_cat = ensure_category(db, user_id, category, target_type).name
             else:
                 return UpdateResult(
                     status=ServiceStatus.CATEGORY_NOT_FOUND,
                     missing_category=category,
                     error_message=f"Category '{category}' does not exist for type '{target_type}'",
                 )
-        updates["category"] = category
+        updates["category"] = canonical_cat
 
     if payment_method is not None:
-        if payment_method and not shared_txns.payment_method_exists(db, user_id, payment_method):
-            if allow_create_payment_method:
-                ensure_payment_method(db, user_id, payment_method)
-            else:
-                return UpdateResult(
-                    status=ServiceStatus.PAYMENT_METHOD_NOT_FOUND,
-                    missing_payment_method=payment_method,
-                    error_message=f"Payment method '{payment_method}' does not exist",
-                )
-        updates["payment_method"] = payment_method
+        if payment_method:
+            canonical_pm = shared_txns.resolve_payment_method_name(db, user_id, payment_method)
+            if not canonical_pm:
+                if allow_create_payment_method:
+                    canonical_pm = ensure_payment_method(db, user_id, payment_method).name
+                else:
+                    return UpdateResult(
+                        status=ServiceStatus.PAYMENT_METHOD_NOT_FOUND,
+                        missing_payment_method=payment_method,
+                        error_message=f"Payment method '{payment_method}' does not exist",
+                    )
+            updates["payment_method"] = canonical_pm
+        else:
+            updates["payment_method"] = payment_method
 
     if date is not None:
         try:
