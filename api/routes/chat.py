@@ -30,18 +30,26 @@ from core.database import engine
 from agent.session import Session as AgentSession
 from core.models import User
 
-from collections import defaultdict
+from collections import OrderedDict
 from threading import Lock
 from api.rate_limit import chat_limiter
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
-_user_locks: dict[int, Lock] = defaultdict(Lock)
+_MAX_USER_LOCKS = 4096
+_user_locks: OrderedDict[int, Lock] = OrderedDict()
 _locks_guard = Lock()
 
 def _get_user_lock(user_id: int) -> Lock:
     with _locks_guard:
-        return _user_locks[user_id]
+        if user_id in _user_locks:
+            _user_locks.move_to_end(user_id)
+            return _user_locks[user_id]
+        lock = Lock()
+        _user_locks[user_id] = lock
+        if len(_user_locks) > _MAX_USER_LOCKS:
+            _user_locks.popitem(last=False)
+        return lock
 
 
 class ChatRequest(BaseModel):
@@ -97,6 +105,8 @@ async def agent_chat(
                     yield f"data: {chunk.replace(chr(10), '\\n')}\n\n"
             yield "data: [DONE]\n\n"
         except Exception:
+            import logging
+            logging.getLogger("finos.agent").exception("event_stream_error")
             yield "data: [ERROR] Something went wrong. Please try again.\n\n"
             yield "data: [DONE]\n\n"
         except Exception:

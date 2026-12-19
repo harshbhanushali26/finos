@@ -4,105 +4,113 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-  <title>FinOS — Personal Finance & AI Workspace</title>
+  <title>FinOS — Personal Finance Workspace</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.10.0/dist/tabler-icons.min.css" />
   <link rel="stylesheet" href="style.css" />
   <script>(function () { document.documentElement.className = localStorage.getItem('finos-theme') || 'dark' })();</script>
   <style>
     html, body { overflow-y: auto; height: auto; }
-    .l-wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+    .l-wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 
     .l-nav {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 20px 0; border-bottom: 1px solid var(--b);
+      padding: 18px 0; border-bottom: 1px solid var(--b);
     }
     .l-brand { display: flex; align-items: center; gap: 10px; }
-    .l-brand-name { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; }
-    .l-brand-sub { font-size: 10px; color: var(--t3); text-transform: uppercase; letter-spacing: 0.8px; }
-    .l-actions { display: flex; gap: 10px; }
+    .l-brand-name { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+    .l-brand-sub { font-size: 10px; color: var(--t3); text-transform: uppercase; letter-spacing: 0.08em; }
+    .l-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
     .l-btn {
       display: inline-flex; align-items: center; gap: 6px;
-      padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      padding: 8px 16px; border-radius: var(--r); font-size: 13px; font-weight: 600;
       text-decoration: none; transition: all var(--tf);
     }
     .l-btn.ghost { color: var(--t2); border: 1px solid var(--b); background: var(--s1); }
     .l-btn.ghost:hover { color: var(--t1); border-color: var(--bh); }
     .l-btn.solid { background: var(--ac); color: #fff; }
-    .l-btn.solid:hover { opacity: 0.92; }
+    .l-btn.solid:hover { opacity: 0.9; }
 
     .l-hero {
-      padding: 64px 0 48px;
-      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 40px; align-items: center;
-    }
-    .l-tag {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500;
-      color: var(--ac); background: var(--ad); border: 1px solid var(--bh);
-      padding: 4px 10px; border-radius: 6px; margin-bottom: 18px;
+      padding: 56px 0 44px;
+      display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 40px; align-items: center;
     }
     .l-hero h1 {
-      font-size: clamp(32px, 4vw, 44px); font-weight: 700; line-height: 1.12;
-      letter-spacing: -1px; margin-bottom: 16px; color: var(--t1);
+      font-size: clamp(28px, 3.6vw, 42px); font-weight: 700; line-height: 1.14;
+      letter-spacing: -0.03em; margin-bottom: 16px; color: var(--t1);
     }
     .l-hero p {
-      font-size: 15px; line-height: 1.65; color: var(--t2);
-      margin-bottom: 28px; max-width: 480px;
+      font-size: 15px; line-height: 1.6; color: var(--t2);
+      margin-bottom: 26px; max-width: 470px;
     }
 
-    /* Terminal/Agent Preview Panel */
     .l-panel {
-      background: var(--s1); border: 1px solid var(--b); border-radius: 10px;
-      overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+      background: var(--s1); border: 1px solid var(--b); border-radius: var(--r2);
+      overflow: hidden; box-shadow: var(--sh);
     }
     .l-panel-hd {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 14px; border-bottom: 1px solid var(--b); background: var(--s2);
-      font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--t3);
+      padding: 11px 16px; border-bottom: 1px solid var(--b); background: var(--s2);
+      font-size: 12px; font-weight: 600; color: var(--t2);
     }
-    .l-panel-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-    .l-row {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 10px 12px; border: 1px solid var(--b); border-radius: 8px; background: var(--bg);
+    .l-panel-body { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .l-stat-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
     }
-    .l-cmd { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--t1); }
-    .l-meta { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--green); }
-    .l-meta.llm { color: var(--ac); }
+    .l-stat {
+      padding: 12px; border: 1px solid var(--b); border-radius: var(--r); background: var(--bg);
+    }
+    .l-stat-lbl { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--t3); margin-bottom: 4px; }
+    .l-stat-val { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--t1); }
+    .l-stat-val.pos { color: var(--green); }
+    .l-chat-demo {
+      display: flex; flex-direction: column; gap: 8px; padding: 12px;
+      border: 1px solid var(--b); border-radius: var(--r); background: var(--bg);
+    }
+    .l-msg-user {
+      align-self: flex-end; background: var(--ac); color: #fff;
+      padding: 7px 11px; border-radius: var(--r); font-size: 12.5px;
+    }
+    .l-msg-ai {
+      align-self: flex-start; background: var(--s2); border: 1px solid var(--b); color: var(--t1);
+      padding: 7px 11px; border-radius: var(--r); font-size: 12.5px;
+    }
 
     .l-grid {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
-      padding: 20px 0 56px;
+      padding: 12px 0 52px;
     }
     .l-card {
-      background: var(--s1); border: 1px solid var(--b); border-radius: 10px; padding: 20px;
+      background: var(--s1); border: 1px solid var(--b); border-radius: var(--r2); padding: 18px;
     }
     .l-card-ic {
-      width: 34px; height: 34px; border-radius: 8px;
+      width: 32px; height: 32px; border-radius: var(--r);
       display: flex; align-items: center; justify-content: center;
-      background: var(--s2); border: 1px solid var(--b); color: var(--ac);
+      background: var(--ad); color: var(--ac);
       font-size: 16px; margin-bottom: 12px;
     }
-    .l-card h3 { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+    .l-card h3 { font-size: 14px; font-weight: 700; margin-bottom: 6px; color: var(--t1); }
     .l-card p { font-size: 12.5px; line-height: 1.55; color: var(--t2); }
 
     .l-footer {
-      border-top: 1px solid var(--b); padding: 24px 0 36px;
+      border-top: 1px solid var(--b); padding: 20px 0 32px;
       display: flex; justify-content: space-between; align-items: center;
       font-size: 12px; color: var(--t3);
     }
 
     @media (max-width: 900px) {
-      .l-hero { grid-template-columns: 1fr; padding: 40px 0 32px; }
+      .l-hero { grid-template-columns: 1fr; padding: 36px 0 28px; gap: 28px; }
       .l-grid { grid-template-columns: repeat(2, 1fr); }
     }
     @media (max-width: 560px) {
-      .l-grid { grid-template-columns: 1fr; }
-      .l-footer { flex-direction: column; gap: 8px; }
+      .l-wrap { padding: 0 16px; }
+      .l-grid, .l-stat-row { grid-template-columns: 1fr; }
+      .l-footer { flex-direction: column; gap: 8px; text-align: center; }
     }
   </style>
 </head>
@@ -118,46 +126,43 @@
         </div>
       </div>
       <div class="l-actions">
-        <a href="app.html" class="l-btn ghost">Login</a>
+        <a href="app.html" class="l-btn ghost">Sign In</a>
         <a href="app.html" class="l-btn solid">Open App</a>
       </div>
     </nav>
 
     <section class="l-hero">
       <div>
-        <div class="l-tag">FASTAPI · SQLITE WAL · GROQ SSE</div>
-        <h1>Personal finance with a live dashboard and a deterministic AI router.</h1>
+        <h1>Track every rupee, set clear budgets, and manage money effortlessly.</h1>
         <p>
-          Log transactions via forms or plain language—both write through the same validated service layer.
-          Simple commands resolve locally with zero LLM tokens; complex analytics stream over SSE.
+          See your income, daily expenses, and monthly savings in one calm ledger.
+          Add entries with a quick form or just type what you spent in plain language.
         </p>
         <div class="l-actions">
-          <a href="app.html" class="l-btn solid"><i class="ti ti-arrow-right"></i> Launch Workspace</a>
-          <a href="/docs" class="l-btn ghost"><i class="ti ti-api"></i> API Docs</a>
+          <a href="app.html" class="l-btn solid">Get Started</a>
+          <a href="app.html" class="l-btn ghost">Sign In</a>
         </div>
       </div>
 
       <div class="l-panel">
         <div class="l-panel-hd">
-          <span>agent/orchestrator.py</span>
-          <span>3-tier routing</span>
+          <span>Monthly Snapshot</span>
+          <span class="mono">December</span>
         </div>
         <div class="l-panel-body">
-          <div class="l-row">
-            <span class="l-cmd">&gt; "balance"</span>
-            <span class="l-meta">pattern_matcher · 0 tokens</span>
+          <div class="l-stat-row">
+            <div class="l-stat">
+              <div class="l-stat-lbl">Monthly Income</div>
+              <div class="l-stat-val pos">₹85,000.00</div>
+            </div>
+            <div class="l-stat">
+              <div class="l-stat-lbl">Spent So Far</div>
+              <div class="l-stat-val">₹32,450.00</div>
+            </div>
           </div>
-          <div class="l-row">
-            <span class="l-cmd">&gt; "spent 250 on food"</span>
-            <span class="l-meta">pattern_matcher · 0 tokens</span>
-          </div>
-          <div class="l-row">
-            <span class="l-cmd">&gt; "delete last food"</span>
-            <span class="l-meta">state_machine · confirm</span>
-          </div>
-          <div class="l-row">
-            <span class="l-cmd">&gt; "compare this vs last month"</span>
-            <span class="l-meta llm">llm · tool_call + SSE</span>
+          <div class="l-chat-demo">
+            <div class="l-msg-user">Spent 250 on lunch</div>
+            <div class="l-msg-ai">Logged ₹250.00 under Food. You have ₹4,750.00 left in your Food budget this month.</div>
           </div>
         </div>
       </div>
@@ -165,30 +170,30 @@
 
     <section class="l-grid">
       <div class="l-card">
-        <div class="l-card-ic"><i class="ti ti-route"></i></div>
-        <h3>3-Tier Agent Loop</h3>
-        <p>SQLite-backed confirmation state machine, regex fast path, and intent-filtered 16-tool Groq calling.</p>
+        <div class="l-card-ic"><i class="ti ti-message-circle"></i></div>
+        <h3>Log by Form or Chat</h3>
+        <p>Record an expense in seconds using the quick form or by asking your finance assistant naturally.</p>
+      </div>
+      <div class="l-card">
+        <div class="l-card-ic"><i class="ti ti-target"></i></div>
+        <h3>Monthly Budgets</h3>
+        <p>Set spending limits per category and see remaining headroom before you overspend.</p>
       </div>
       <div class="l-card">
         <div class="l-card-ic"><i class="ti ti-chart-bar"></i></div>
-        <h3>Analytics & Forecast</h3>
-        <p>Period summaries, category breakdowns, 3-month spend forecast, and 4 financial health sub-scores.</p>
-      </div>
-      <div class="l-card">
-        <div class="l-card-ic"><i class="ti ti-bulb"></i></div>
-        <h3>6 Pattern Detectors</h3>
-        <p>Automatic detection for spending spikes, recurring subscriptions, weekend ratios, and lifestyle creep.</p>
+        <h3>Spending Trends</h3>
+        <p>Spot cash flow changes, recurring bills, and month-over-month habits with clear charts.</p>
       </div>
       <div class="l-card">
         <div class="l-card-ic"><i class="ti ti-download"></i></div>
-        <h3>Full Data Portability</h3>
-        <p>Export filtered transaction history anytime in CSV, JSON, or styled Excel (.xlsx) format.</p>
+        <h3>Your Data, Exportable</h3>
+        <p>Download your filtered transaction history anytime as CSV, JSON, or Excel spreadsheets.</p>
       </div>
     </section>
 
     <footer class="l-footer">
-      <span>FinOS · Personal Finance Platform</span>
-      <span>Self-hosted · SQLite + FastAPI</span>
+      <span>FinOS — Personal Finance Workspace</span>
+      <span>Private · Self-hosted</span>
     </footer>
   </div>
 </body>

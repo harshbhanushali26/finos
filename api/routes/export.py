@@ -15,7 +15,7 @@ import json
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlmodel import Session, select
 from openpyxl import Workbook
@@ -27,21 +27,33 @@ from core.models import Transaction, User
 router = APIRouter(prefix="/export", tags=["export"])
 
 
+def _safe_csv_cell(val: object) -> str:
+    """Neutralize spreadsheet formula injection in CSV cells."""
+    s = "" if val is None else str(val)
+    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + s
+    return s
+
 
 def get_transactions(db: Session, user: User, month: Optional[str], year: Optional[int]):
     stmt = select(Transaction).where(Transaction.user_id == user.id)
     if month:
         # month format: "2026-06"
         try:
-            y, m = month.split('-')
+            y, m = month.split("-")
+            if len(y) != 4 or len(m) != 2:
+                raise ValueError("Invalid format")
             from datetime import date as dt_date
             start = dt_date(int(y), int(m), 1)
             import calendar
             last_day = calendar.monthrange(int(y), int(m))[1]
             end = dt_date(int(y), int(m), last_day)
             stmt = stmt.where(Transaction.date >= start, Transaction.date <= end)
-        except Exception:
-            pass
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="month must be in YYYY-MM format",
+            )
     elif year:
         from datetime import date as dt_date
         stmt = stmt.where(
@@ -66,9 +78,15 @@ def export_csv(
     writer.writerow(["ID", "Date", "Type", "Category", "Amount", "Note"])
     from datetime import datetime
     for t in txns:
-        # writer.writerow([t.id, str(t.date), t.type, t.category, t.amount, t.note or ""])
         d = datetime.strptime(str(t.date), "%Y-%m-%d")
-        writer.writerow([t.id, d.strftime("%d-%b-%Y"), t.type, t.category, t.amount, t.note or ""])
+        writer.writerow([
+            t.id,
+            d.strftime("%d-%b-%Y"),
+            _safe_csv_cell(t.type),
+            _safe_csv_cell(t.category),
+            t.amount,
+            _safe_csv_cell(t.note or ""),
+        ])
     output.seek(0)
 
     filename = f"finos-{month or year or 'all'}.csv"

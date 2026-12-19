@@ -327,7 +327,7 @@ function go(page, el) {
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   if (el) el.classList.add('active');
   document.getElementById('pageTitle').textContent =
-    {dashboard:'Dashboard',add:'Add Transaction',transactions:'Transactions',budget:'Budget',manage:'Manage',export:'Export',settings:'Settings'}[page]||page;
+    {dashboard:'Dashboard',add:'Add Transaction',transactions:'Transactions',budget:'Budget',manage:'Manage',export:'Export',settings:'Settings',staging: 'Staging'}[page]||page;
   currentPage = page;
   if (page==='dashboard') {
     document.getElementById('periodTabs').style.display = 'flex';
@@ -582,12 +582,12 @@ function chartOpts(type, dark) {
     responsive:true, maintainAspectRatio:false,
     plugins:{
       legend:{ display: type!=='donut', position:'top', align:'end',
-        labels:{ color:lc, font:{family:'Outfit',size:11,weight:'600'}, boxWidth:10, boxHeight:10, borderRadius:3, useBorderRadius:true, padding:14 }
+        labels:{ color:lc, font:{family:'IBM Plex Sans',size:11,weight:'600'}, boxWidth:10, boxHeight:10, borderRadius:3, useBorderRadius:true, padding:14 }
       },
       tooltip:{
-        backgroundColor: dark?'#1C2333':'#fff',
-        titleColor: dark?'#E8EDF5':'#0F172A',
-        bodyColor: lc, borderColor: dark?'rgba(99,102,241,0.2)':'#E2E8F8',
+        backgroundColor: dark?'#111620':'#FFFFFF',
+        titleColor: dark?'#F8FAFC':'#0F172A',
+        bodyColor: lc, borderColor: dark?'#1E293B':'#E2E8F0',
         borderWidth:1, padding:12, cornerRadius:10, boxPadding:4,
         callbacks:{ label: c => ` ₹${Number(c.parsed.y??c.parsed).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}` }
       }
@@ -596,7 +596,7 @@ function chartOpts(type, dark) {
   };
   if (type==='donut') return base;
   return { ...base, scales:{
-    x:{ ticks:{color:tc,font:{family:'Outfit',size:10},maxRotation:0}, grid:{color:gc,drawBorder:false}, border:{display:false} },
+    x:{ ticks:{color:tc,font:{family:'IBM Plex Sans',size:10},maxRotation:0}, grid:{display:false}, border:{display:false} },
     y:{ ticks:{color:tc,font:{family:'JetBrains Mono',size:10},callback:v=>'₹'+(v>=1000?(v/1000).toFixed(0)+'k':v),maxTicksLimit:6}, grid:{color:gc,drawBorder:false}, border:{display:false} }
   }};
 }

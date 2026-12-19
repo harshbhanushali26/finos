@@ -20,7 +20,7 @@ from api.deps import get_current_user, get_db
 from api.schemas import BreakdownItem, ChartPoint, SummaryResponse
 from core.models import Transaction, User, Budget
 from core.utils import get_last_n_months, current_month_range, month_range
-from core.shared_analytics import sum_by_type
+from core.shared_analytics import category_breakdown, sum_by_type
 
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
@@ -78,30 +78,38 @@ def get_health_score(
     budgets = db.exec(select(Budget).where(Budget.user_id == user.id)).all()
     if budgets:
         total_limit = sum(b.monthly_limit for b in budgets)
-        spent_in_budgeted = 0.0
-        for b in budgets:
-            cat_spent = db.exec(
-                select(func.sum(Transaction.amount)).where(
-                    Transaction.user_id == user.id,
-                    Transaction.type == "expense",
-                    Transaction.category == b.category,
-                    Transaction.date >= cm_start,
-                    Transaction.date <= cm_end,
-                )
-            ).one()
-            spent_in_budgeted += float(cat_spent or 0)
+
+        spent_by_cat = category_breakdown(db, user.id, "expense", cm_start, cm_end)
+        spent_in_budgeted = sum(spent_by_cat.get(b.category, 0.0) for b in budgets)
         budget_adherence = round(spent_in_budgeted / total_limit * 100, 1) if total_limit > 0 else None
     else:
         budget_adherence = None
 
     past_months = get_last_n_months(3)
+    month_ranges = {m: _get_date_range("monthly", m, None)[:2] for m in past_months}
+    window_start = min(s for s, _ in month_ranges.values())
+    window_end = max(e for _, e in month_ranges.values())
+
+    window_txns = db.exec(
+        select(Transaction.type, Transaction.date, Transaction.amount).where(
+            Transaction.user_id == user.id,
+            Transaction.date >= window_start,
+            Transaction.date <= window_end,
+        )
+    ).all()
+
+    by_ym: dict[str, dict[str, float]] = defaultdict(lambda: {"income": 0.0, "expense": 0.0})
+    for t_type, t_date, t_amount in window_txns:
+        ym_key = f"{t_date.year:04d}-{t_date.month:02d}"
+        if t_type in ("income", "expense"):
+            by_ym[ym_key][t_type] += float(t_amount)
+
     months_available = 0
     past_incomes = []
     past_expenses = []
     for m in past_months:
-        date_start, date_end, _ = _get_date_range("monthly", m, None)
-        inc = sum_by_type(db, user.id, "income", date_start, date_end)
-        exp = sum_by_type(db, user.id, "expense", date_start, date_end)
+        inc = by_ym[m]["income"]
+        exp = by_ym[m]["expense"]
         if inc > 0 or exp > 0:
             months_available += 1
         past_incomes.append(inc)

@@ -7,13 +7,25 @@ Nothing else should be hardcoded anywhere in the project.
 import os
 from pathlib import Path
 
-# ── Paths ──────────────────────────────────────────────────────────────────
+# ── Paths & Database ───────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).parent
 DATA_DIR = BASE_DIR / "data"
 DB_PATH = Path(os.getenv("FINOS_DB_PATH", DATA_DIR / "finos.db"))
 
-# Ensure parent directory of DB_PATH exists (covers FINOS_DB_PATH=/data/finos.db in Docker)
+# Ensure parent directory exists when using local SQLite
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+# Examples:
+#   PostgreSQL (sync/Alembic): postgresql+psycopg://finos:finos@localhost:5432/finos
+#   PostgreSQL (async):        postgresql+asyncpg://finos:finos@localhost:5432/finos
+#   Local SQLite fallback:     sqlite:///.../data/finos.db
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DB_PATH}")
+ASYNC_DATABASE_URL = os.getenv(
+    "ASYNC_DATABASE_URL",
+    DATABASE_URL.replace("postgresql+psycopg://", "postgresql+asyncpg://", 1)
+    if DATABASE_URL.startswith("postgresql+psycopg://")
+    else DATABASE_URL,
+)
 
 # ── LLM ────────────────────────────────────────────────────────────────────
 MODEL_NAME       = "openai/gpt-oss-120b"

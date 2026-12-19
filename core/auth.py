@@ -76,10 +76,12 @@ def get_user_by_token(token: str, db: Session) -> Optional[User]:
         db.commit()
         return None
 
-    # Sliding expiry — extend on every valid, authenticated request
-    auth_session.expires_at = now + timedelta(hours=SESSION_EXPIRE_HOURS)
-    db.add(auth_session)
-    db.commit()
+    # Only extend if >15 minutes have elapsed since last extension
+    target_expiry = now + timedelta(hours=SESSION_EXPIRE_HOURS)
+    if (target_expiry - expiry) > timedelta(minutes=15):
+        auth_session.expires_at = target_expiry
+        db.add(auth_session)
+        db.commit()
 
     return db.get(User, auth_session.user_id)
 

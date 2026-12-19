@@ -12,6 +12,7 @@ Five SQLModel tables. Design decisions:
 
 from datetime import datetime, date as dt_date, UTC
 from typing import Optional
+from sqlalchemy import Index, UniqueConstraint
 
 from sqlmodel import Field, SQLModel
 
@@ -41,6 +42,11 @@ class PaymentMethod(SQLModel, table=True):
 
 
 class Transaction(SQLModel, table=True):
+    __table_args__ = (
+        Index("ix_txn_user_date", "user_id", "date"),
+        Index("ix_txn_user_cat", "user_id", "category"),
+    )
+
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id", index=True)
     amount: float
@@ -53,6 +59,10 @@ class Transaction(SQLModel, table=True):
 
 
 class Budget(SQLModel, table=True):
+    __table_args__ = (
+        UniqueConstraint("user_id", "category", name="uq_budget_user_cat"),
+    )
+
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id")
     category: str

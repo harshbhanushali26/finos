@@ -19,6 +19,8 @@ from config import DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, DEFAUL
 from core.auth import create_token, delete_token, hash_password, verify_password
 from core.models import Category, User, PaymentMethod
 
+from api.rate_limit import get_client_ip
+
 router = APIRouter(prefix="/auth", tags=["auth"])
 USERNAME_RE = re.compile(r'^[a-zA-Z0-9_-]{5,30}$')
 
@@ -73,7 +75,7 @@ def _seed_defaults_for_new_user(user_id: int, db: Session) -> None:
 def signup(request: Request, body: SignupRequest, db: Session = Depends(get_db)):
     # Check username is not already taken
 
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     auth_limiter.check(f"auth:{client_ip}")
 
     existing = db.exec(select(User).where(User.username ==  body.username)).first()
@@ -112,7 +114,7 @@ def signup(request: Request, body: SignupRequest, db: Session = Depends(get_db))
 @router.post("/login", response_model=TokenResponse)
 def login(request: Request, body: LoginRequest, db: Session = Depends(get_db)):
 
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
     auth_limiter.check(f"auth:{client_ip}")
 
     user = db.exec(select(User).where(User.username == body.username)).first()
