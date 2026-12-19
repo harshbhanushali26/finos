@@ -99,3 +99,41 @@ class AgentPendingAction(SQLModel, table=True):
     step_storage_json: str = Field(default="{}") # Stored view step outputs
     step_counter: int = Field(default=0)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class UserApiKey(SQLModel, table=True):
+    """Encrypted per-user API keys (BYOK) for vision/LLM features."""
+    __table_args__ = (
+        UniqueConstraint("user_id", "provider", name="uq_apikey_user_provider"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    provider: str = Field(index=True)          # "gemini" | "groq"
+    encrypted_key: str
+    masked_key: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class StagedTransaction(SQLModel, table=True):
+    """Human-in-the-loop staging queue for receipts, SMS, and CSV imports."""
+    __table_args__ = (
+        Index("ix_staged_user_status", "user_id", "status"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    source_type: str                           # "receipt" | "sms" | "csv"
+    source_hash: str = Field(index=True)
+    raw_payload: str = Field(default="{}")
+    amount: float
+    type: str = Field(default="expense")
+    category: str = Field(default="Other")
+    payment_method: Optional[str] = Field(default=None)
+    date: dt_date = Field(index=True)
+    note: str = Field(default="")
+    confidence: float = Field(default=1.0)
+    duplicate_of_id: Optional[int] = Field(default=None, foreign_key="transaction.id")
+    status: str = Field(default="pending")     # "pending" | "approved" | "rejected"
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

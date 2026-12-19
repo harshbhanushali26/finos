@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from core.database import create_db
-from api.routes import auth, chat, transactions, categories, analytics, budget, export, insights, payment_methods
+from api.routes import auth, chat, transactions, categories, analytics, budget, export, insights, payment_methods, imports
 
 
 @asynccontextmanager
@@ -70,6 +70,7 @@ app.include_router(export.router,           prefix=PREFIX)
 app.include_router(chat.router,             prefix=PREFIX)
 app.include_router(insights.router,         prefix=PREFIX)
 app.include_router(payment_methods.router,  prefix=PREFIX)
+app.include_router(imports.router,          prefix=PREFIX)
 
 # ── Static files ───────────────────────────────────────────────────────────
 # Served at / — index.html is the SPA shell

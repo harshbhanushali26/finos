@@ -21,6 +21,11 @@ from core.models import Category, User, PaymentMethod
 
 from api.rate_limit import get_client_ip
 
+from core.models import UserApiKey
+from core.crypto import encrypt_api_key, mask_api_key
+from pydantic import BaseModel
+from datetime import datetime, UTC
+
 router = APIRouter(prefix="/auth", tags=["auth"])
 USERNAME_RE = re.compile(r'^[a-zA-Z0-9_-]{5,30}$')
 
@@ -156,4 +161,62 @@ def change_password(
     db.add(current_user)
     db.commit()
     return {"detail": "Password updated successfully"}
+
+
+class ApiKeyUpsert(BaseModel):
+    provider: str  # "gemini" | "groq"
+    api_key: str
+
+
+@router.get("/me/keys")
+def list_api_keys(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = db.exec(select(UserApiKey).where(UserApiKey.user_id == current_user.id)).all()
+    return [{"provider": r.provider, "masked_key": r.masked_key, "updated_at": r.updated_at} for r in rows]
+
+
+@router.put("/me/keys")
+def save_api_key(
+    body: ApiKeyUpsert,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    provider = body.provider.strip().lower()
+    if provider not in ("gemini", "groq"):
+        raise HTTPException(status_code=422, detail="provider must be 'gemini' or 'groq'")
+    raw = body.api_key.strip()
+    if len(raw) < 10:
+        raise HTTPException(status_code=422, detail="API key looks too short")
+
+    existing = db.exec(
+        select(UserApiKey).where(UserApiKey.user_id == current_user.id, UserApiKey.provider == provider)
+    ).first()
+    enc = encrypt_api_key(raw)
+    masked = mask_api_key(raw)
+    if existing:
+        existing.encrypted_key = enc
+        existing.masked_key = masked
+        existing.updated_at = datetime.now(UTC)
+        db.add(existing)
+    else:
+        db.add(UserApiKey(user_id=current_user.id, provider=provider, encrypted_key=enc, masked_key=masked))
+    db.commit()
+    return {"provider": provider, "masked_key": masked}
+
+
+@router.delete("/me/keys/{provider}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_api_key(
+    provider: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    row = db.exec(
+        select(UserApiKey).where(UserApiKey.user_id == current_user.id, UserApiKey.provider == provider.lower())
+    ).first()
+    if row:
+        db.delete(row)
+        db.commit()
+
 

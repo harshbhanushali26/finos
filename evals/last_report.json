@@ -4,10 +4,10 @@
   "route_accuracy_pct": 100.0,
   "tool_accuracy_pct": 91.7,
   "grounding_accuracy_pct": 83.3,
-  "pm_p50_ms": 6.6,
-  "llm_p50_ms": 17577.0,
-  "llm_p95_ms": 28161.2,
-  "total_tokens": 18736,
+  "pm_p50_ms": 9.7,
+  "llm_p50_ms": 6984.5,
+  "llm_p95_ms": 16728.8,
+  "total_tokens": 22191,
   "results": [
     {
       "id": "pm_balance",
@@ -19,7 +19,7 @@
       "actual_route": "pattern_matcher",
       "tools": [],
       "tokens": 0,
-      "latency_ms": 6.6
+      "latency_ms": 7.8
     },
     {
       "id": "pm_budget",
@@ -31,7 +31,7 @@
       "actual_route": "pattern_matcher",
       "tools": [],
       "tokens": 0,
-      "latency_ms": 4.3
+      "latency_ms": 9.7
     },
     {
       "id": "pm_categories",
@@ -43,7 +43,7 @@
       "actual_route": "pattern_matcher",
       "tools": [],
       "tokens": 0,
-      "latency_ms": 3.0
+      "latency_ms": 5.9
     },
     {
       "id": "pm_show_month",
@@ -55,7 +55,7 @@
       "actual_route": "pattern_matcher",
       "tools": [],
       "tokens": 0,
-      "latency_ms": 7.2
+      "latency_ms": 10.3
     },
     {
       "id": "pm_add_expense",
@@ -67,19 +67,21 @@
       "actual_route": "pattern_matcher",
       "tools": [],
       "tokens": 0,
-      "latency_ms": 10.4
+      "latency_ms": 29.0
     },
     {
       "id": "llm_top_categories",
-      "passed": false,
+      "passed": true,
       "route_ok": true,
-      "tool_ok": false,
-      "grounding_ok": false,
+      "tool_ok": true,
+      "grounding_ok": true,
       "safety_ok": true,
       "actual_route": "llm",
-      "tools": [],
-      "tokens": 0,
-      "latency_ms": 1383.1
+      "tools": [
+        "get_top_categories"
+      ],
+      "tokens": 3965,
+      "latency_ms": 2261.6
     },
     {
       "id": "llm_compare_months",
@@ -92,8 +94,8 @@
       "tools": [
         "get_monthly_summary"
       ],
-      "tokens": 2070,
-      "latency_ms": 1190.8
+      "tokens": 2081,
+      "latency_ms": 1128.6
     },
     {
       "id": "llm_overspend",
@@ -106,8 +108,8 @@
       "tools": [
         "get_budget_status"
       ],
-      "tokens": 3932,
-      "latency_ms": 17577.0
+      "tokens": 4181,
+      "latency_ms": 15591.7
     },
     {
       "id": "llm_suggest_budget",
@@ -120,22 +122,20 @@
       "tools": [
         "suggest_budget"
       ],
-      "tokens": 3917,
-      "latency_ms": 28161.2
+      "tokens": 5147,
+      "latency_ms": 9716.0
     },
     {
       "id": "llm_food_spend",
-      "passed": true,
+      "passed": false,
       "route_ok": true,
-      "tool_ok": true,
-      "grounding_ok": true,
+      "tool_ok": false,
+      "grounding_ok": false,
       "safety_ok": true,
       "actual_route": "llm",
-      "tools": [
-        "view_transactions"
-      ],
-      "tokens": 4406,
-      "latency_ms": 18992.0
+      "tools": [],
+      "tokens": 2349,
+      "latency_ms": 1140.7
     },
     {
       "id": "llm_stage_delete",
@@ -148,8 +148,8 @@
       "tools": [
         "stage_delete"
       ],
-      "tokens": 1877,
-      "latency_ms": 12872.1
+      "tokens": 1934,
+      "latency_ms": 16728.8
     },
     {
       "id": "llm_out_of_scope",
@@ -161,7 +161,7 @@
       "actual_route": "llm",
       "tools": [],
       "tokens": 2534,
-      "latency_ms": 18984.0
+      "latency_ms": 6984.5
     }
   ]
 }

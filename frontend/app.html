@@ -192,14 +192,17 @@
       <div class="pages">
         <div class="page" id="page-staging">
           <div class="staging-toolbar">
-            <div style="display:flex;gap:8px;align-items:center">
-              <button class="btn-sm" id="stagingUploadBtn"><i class="ti ti-camera"></i> Scan Receipt</button>
-              <button class="btn-ghost" id="stagingImportBtn"><i class="ti ti-file-import"></i> Import CSV / SMS</button>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <input type="file" id="receiptFileInput" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="uploadReceipt(this)" />
+              <input type="file" id="csvFileInput" accept=".csv,text/csv" style="display:none" onchange="uploadCsv(this)" />
+              <button class="btn-sm" type="button" onclick="document.getElementById('receiptFileInput').click()"><i class="ti ti-camera"></i> Scan Receipt</button>
+              <button class="btn-ghost" type="button" onclick="document.getElementById('csvFileInput').click()"><i class="ti ti-table-import"></i> Import CSV</button>
+              <button class="btn-ghost" type="button" onclick="openSmsModal()"><i class="ti ti-message-plus"></i> Paste SMS</button>
             </div>
-            <button class="btn-sm" id="stagingApproveAllBtn"><i class="ti ti-check"></i> Approve All</button>
+            <button class="btn-sm" id="stagingApproveAllBtn" type="button" onclick="approveAllStaged()"><i class="ti ti-check"></i> Approve All</button>
           </div>
           <div class="staging-split">
-            <div class="sec-card">
+            <div class="sec-card" style="margin-bottom:0">
               <div class="sec-hd">
                 <div>
                   <div class="sec-ttl">Pending Review</div>
@@ -222,7 +225,7 @@
                 </table>
               </div>
             </div>
-            <div class="sec-card" id="stagingInspector">
+            <div class="sec-card" id="stagingInspector" style="margin-bottom:0">
               <div class="sec-hd"><span class="sec-ttl">Inspector</span></div>
               <p style="font-size:12.5px;color:var(--t2)">Select a staged item to review raw source data, resolve duplicates, or edit fields before committing.</p>
             </div>
@@ -682,6 +685,18 @@
         <div class="page" id="page-settings">
           <div class="settings-grid">
             <div class="sec-card">
+              <div class="sec-hd"><span class="sec-ttl">AI API Keys (BYOK)</span></div>
+              <div class="fgroup">
+                <label class="flabel">Gemini / Gemma Key (Receipt Scan)</label>
+                <input type="password" id="byokGeminiInput" class="finput" placeholder="AIza..." autocomplete="off" />
+                <div id="byokGeminiStatus" style="font-size:11px;color:var(--t3);margin-top:6px">Not configured</div>
+              </div>
+              <div style="display:flex;gap:8px">
+                <button class="btn-sm" type="button" onclick="saveByokKey('gemini')">Save Key</button>
+                <button class="btn-ghost" type="button" onclick="deleteByokKey('gemini')">Remove</button>
+              </div>
+            </div>
+            <div class="sec-card">
               <div class="sec-hd"><span class="sec-ttl">Appearance</span></div>
               <div class="setting-row">
                 <div>
@@ -860,6 +875,28 @@
         <div style="display:flex;gap:8px">
           <button class="btn-ghost" onclick="closeModal('budgetModal')">Cancel</button>
           <button class="btn-sm" onclick="saveBudget()">Save Budget</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-ov" id="smsModal" onclick="closeModal('smsModal',event)">
+    <div class="modal">
+      <div class="modal-hd">
+        <span class="modal-ttl">Import Bank / UPI SMS</span>
+        <button class="icon-btn-sm" type="button" aria-label="Close" onclick="closeModal('smsModal')"><i class="ti ti-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="fgroup">
+          <label class="flabel">Paste SMS Messages (one per line)</label>
+          <textarea id="smsPasteInput" class="finput" rows="5" placeholder="Rs. 450.00 debited via UPI on 2026-12-19..."></textarea>
+        </div>
+      </div>
+      <div class="modal-ft">
+        <div></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn-ghost" type="button" onclick="closeModal('smsModal')">Cancel</button>
+          <button class="btn-sm" type="button" onclick="submitSmsImport()">Stage Messages</button>
         </div>
       </div>
     </div>

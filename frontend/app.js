@@ -339,6 +339,8 @@ function go(page, el) {
   if (page==='budget')       loadBudget();
   if (page==='manage')       loadManage();
   if (page==='add')          { setToday(); loadCategoriesByType(addTxnType); loadPaymentMethodsForAdd(); }
+  if (page === 'staging') loadStaging();
+  if (page === 'settings') loadByokKeys();
 }
 
 // ── PERIOD ──
@@ -1428,3 +1430,228 @@ function showToast(msg, type='info', onClick=null) {
 }
 function ym(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; }
 function daysLeft() { const n=new Date(),e=new Date(n.getFullYear(),n.getMonth()+1,0);return e.getDate()-n.getDate(); }
+
+// ── BYOK API KEYS ──
+async function loadByokKeys() {
+  try {
+    const keys = await apiFetch(`${API}/auth/me/keys`);
+    const g = (keys || []).find(k => k.provider === 'gemini');
+    setEl('byokGeminiStatus', g ? `Saved: ${g.masked_key}` : 'Not configured — required for receipt scanning');
+  } catch (e) {}
+}
+
+async function saveByokKey(provider) {
+  const input = document.getElementById('byokGeminiInput');
+  const val = (input?.value || '').trim();
+  if (!val) return showToast('Enter an API key first', 'error');
+  try {
+    const res = await apiPut(`${API}/auth/me/keys`, { provider, api_key: val });
+    input.value = '';
+    setEl('byokGeminiStatus', `Saved: ${res.masked_key}`);
+    showToast('API key saved', 'success');
+  } catch (e) {
+    showToast(e.message || 'Failed to save key', 'error');
+  }
+}
+
+async function deleteByokKey(provider) {
+  try {
+    await apiDel(`${API}/auth/me/keys/${provider}`);
+    setEl('byokGeminiStatus', 'Not configured — required for receipt scanning');
+    showToast('API key removed', 'info');
+  } catch (e) {
+    showToast(e.message || 'Failed to remove key', 'error');
+  }
+}
+
+// ── STAGING & IMPORTS (HITL) ──
+let stagedItems = [];
+let selectedStagedId = null;
+
+async function loadStaging() {
+  const tbody = document.getElementById('stagingBody');
+  if (!tbody) return;
+  try {
+    stagedItems = await apiFetch(`${API}/staging?status_filter=pending`) || [];
+    if (!stagedItems.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="tbl-empty">No staged transactions pending</td></tr>';
+      document.getElementById('stagingInspector').innerHTML =
+        '<div class="sec-hd"><span class="sec-ttl">Inspector</span></div><p style="font-size:12.5px;color:var(--t2)">Select a staged item to review or upload a receipt/CSV/SMS above.</p>';
+      return;
+    }
+    tbody.innerHTML = stagedItems.map(item => `
+      <tr onclick="selectStaged(${item.id})" style="cursor:pointer;${item.id === selectedStagedId ? 'background:var(--s2)' : ''}">
+        <td>
+          <span class="staging-badge">${esc(item.source_type.toUpperCase())}</span>
+          ${item.duplicate_of_id ? '<span class="staging-badge dup" style="margin-left:4px">DUP</span>' : ''}
+        </td>
+        <td style="font-size:12.5px">${esc(item.note || item.category)}</td>
+        <td class="mono">${Math.round((item.confidence || 0) * 100)}%</td>
+        <td class="amt ${item.type === 'income' ? 'pos' : 'neg'}">${item.type === 'income' ? '+' : '-'}${fmt(item.amount)}</td>
+      </tr>
+    `).join('');
+  } catch (e) {
+    tbody.innerHTML = '<tr><td colspan="4" class="tbl-empty">Failed to load staging queue</td></tr>';
+  }
+}
+
+function selectStaged(id) {
+  selectedStagedId = id;
+  const item = stagedItems.find(x => x.id === id);
+  if (!item) return;
+  loadStaging();
+  const insp = document.getElementById('stagingInspector');
+  insp.innerHTML = `
+    <div class="sec-hd">
+      <span class="sec-ttl">Review #${item.id}</span>
+      <span class="staging-badge ${item.duplicate_of_id ? 'dup' : ''}">${item.duplicate_of_id ? 'Possible Duplicate' : esc(item.source_type.toUpperCase())}</span>
+    </div>
+    <div class="fgroup"><label class="flabel">Amount</label><input id="stgAmt" type="number" step="0.01" class="finput famount" value="${item.amount}" /></div>
+    <div class="frow">
+      <div class="fgroup"><label class="flabel">Type</label>
+        <select id="stgType" class="finput fselect">
+          <option value="expense" ${item.type === 'expense' ? 'selected' : ''}>Expense</option>
+          <option value="income" ${item.type === 'income' ? 'selected' : ''}>Income</option>
+        </select>
+      </div>
+      <div class="fgroup"><label class="flabel">Date</label><input id="stgDate" type="date" class="finput" value="${item.date}" /></div>
+    </div>
+    <div class="fgroup"><label class="flabel">Category</label><input id="stgCat" type="text" class="finput" value="${esc(item.category)}" /></div>
+    <div class="fgroup"><label class="flabel">Note</label><input id="stgNote" type="text" class="finput" value="${esc(item.note || '')}" /></div>
+    <div style="display:flex;gap:8px;justify-content:space-between;margin-top:12px">
+      <button class="btn-danger" type="button" onclick="rejectStaged(${item.id})">Reject</button>
+      <button class="btn-sm" type="button" onclick="approveStaged(${item.id})">Approve &amp; Save</button>
+    </div>
+  `;
+}
+
+async function approveStaged(id) {
+  try {
+    await apiPost(`${API}/staging/${id}/approve`, {
+      amount: Number(document.getElementById('stgAmt').value),
+      type: document.getElementById('stgType').value,
+      date: document.getElementById('stgDate').value,
+      category: document.getElementById('stgCat').value.trim(),
+      note: document.getElementById('stgNote').value.trim(),
+    });
+    selectedStagedId = null;
+    showToast('Transaction approved', 'success');
+    await loadStaging();
+  } catch (e) {
+    showToast(e.message || 'Approve failed', 'error');
+  }
+}
+
+async function rejectStaged(id) {
+  try {
+    await apiDel(`${API}/staging/${id}`);
+    selectedStagedId = null;
+    showToast('Staged item rejected', 'info');
+    await loadStaging();
+  } catch (e) {
+    showToast(e.message || 'Reject failed', 'error');
+  }
+}
+
+async function approveAllStaged() {
+  if (!stagedItems.length) return showToast('Nothing to approve', 'info');
+  try {
+    const res = await apiPost(`${API}/staging/bulk-approve`, { ids: stagedItems.map(x => x.id) });
+    selectedStagedId = null;
+    showToast(`Approved ${res.approved_count} transactions`, 'success');
+    await loadStaging();
+  } catch (e) {
+    showToast(e.message || 'Bulk approve failed', 'error');
+  }
+}
+
+function resizeImageFile(file, maxDim = 1280) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(
+        (blob) => resolve(new File([blob || file], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' })),
+        'image/jpeg',
+        0.82
+      );
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+
+async function uploadReceipt(input) {
+  const rawFile = input.files?.[0];
+  input.value = '';
+  if (!rawFile) return;
+  showToast('Scanning receipt...', 'info');
+  try {
+    const file = await resizeImageFile(rawFile);
+    const fd = new FormData();
+    fd.append('file', file);
+    const r = await fetch(`${API}/imports/receipt`, {
+      method: 'POST',
+      headers: authToken ? { 'Authorization': 'Bearer ' + authToken } : {},
+      body: fd,
+    });
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      if (r.status === 400 && (err.detail || '').includes('Settings')) {
+        showToast(err.detail, 'error', () => go('settings', document.querySelector('[onclick*=settings]')));
+        return;
+      }
+      throw new Error(err.detail || `HTTP ${r.status}`);
+    }
+    const res = await r.json();
+    showToast(`Staged ${res.staged} item(s) from receipt`, 'success');
+    await loadStaging();
+  } catch (e) {
+    showToast(e.message || 'Receipt scan failed', 'error');
+  }
+}
+
+async function uploadCsv(input) {
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const r = await fetch(`${API}/imports/csv`, {
+      method: 'POST',
+      headers: authToken ? { 'Authorization': 'Bearer ' + authToken } : {},
+      body: fd,
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const res = await r.json();
+    showToast(`Staged ${res.staged} CSV rows (${res.skipped} skipped)`, 'success');
+    await loadStaging();
+  } catch (e) {
+    showToast(e.message || 'CSV import failed', 'error');
+  }
+}
+
+function openSmsModal() {
+  document.getElementById('smsPasteInput').value = '';
+  document.getElementById('smsModal').classList.add('open');
+}
+
+async function submitSmsImport() {
+  const raw = document.getElementById('smsPasteInput').value.trim();
+  if (!raw) return showToast('Paste at least one SMS', 'error');
+  try {
+    const res = await apiPost(`${API}/imports/sms`, { messages: raw.split('\n') });
+    closeModal('smsModal');
+    showToast(`Staged ${res.staged} SMS entries (${res.skipped} skipped)`, 'success');
+    await loadStaging();
+  } catch (e) {
+    showToast(e.message || 'SMS import failed', 'error');
+  }
+}

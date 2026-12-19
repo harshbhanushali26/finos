@@ -61,3 +61,9 @@ DEFAULT_EXPENSE_CATEGORIES = [
 DEFAULT_PAYMENT_METHODS = [
     "Cash", "Card", "UPI", "Bank Transfer"
 ] 
+
+# ── Vision & BYOK ──────────────────────────────────────────────────────────
+VISION_MODEL = os.getenv("FINOS_VISION_MODEL", "gemma-4-26b-a4b-it")    # gemma-4-31b-it
+MAX_RECEIPT_BYTES = 5 * 1024 * 1024  # 5 MB
+BYOK_REQUIRED = os.getenv("FINOS_BYOK_REQUIRED", "true").lower() == "true"
+KEY_ENCRYPTION_SECRET = os.getenv("FINOS_KEY_SECRET", "dev-insecure-change-me-in-prod")
