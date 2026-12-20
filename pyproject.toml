@@ -19,6 +19,8 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.0.36",
     "sqlmodel>=0.0.38",
     "uvicorn>=0.49.0",
+    "pyjwt>=2.10.0",
+    "redis>=5.2.0",
 ]
 
 [dependency-groups]

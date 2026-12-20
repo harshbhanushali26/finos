@@ -1,8 +1,17 @@
-# api/rate_limit.py
+"""api/rate_limit.py — Sliding-window rate limiter (Redis-backed when REDIS_URL is set)."""
+
 import time
 from collections import OrderedDict, deque
 from threading import Lock
+
 from fastapi import HTTPException, Request, status
+
+from config import REDIS_URL
+
+_redis = None
+if REDIS_URL:
+    import redis
+    _redis = redis.Redis.from_url(REDIS_URL, decode_responses=True)
 
 
 def get_client_ip(request: Request) -> str:
@@ -23,6 +32,18 @@ class SlidingWindowLimiter:
         self._lock = Lock()
 
     def check(self, key: str) -> None:
+        if _redis is not None:
+            rkey = f"finos:rl:{key}"
+            count = _redis.incr(rkey)
+            if count == 1:
+                _redis.expire(rkey, self.window_seconds)
+            if count > self.max_requests:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Too many requests — please wait a moment and try again.",
+                )
+            return
+
         now = time.monotonic()
         cutoff = now - self.window_seconds
         with self._lock:
@@ -46,4 +67,4 @@ class SlidingWindowLimiter:
 
 
 auth_limiter = SlidingWindowLimiter(max_requests=10, window_seconds=60)
-chat_limiter = SlidingWindowLimiter(max_requests=20, window_seconds=60) 
+chat_limiter = SlidingWindowLimiter(max_requests=20, window_seconds=60)

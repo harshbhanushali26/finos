@@ -6,6 +6,9 @@ Nothing else should be hardcoded anywhere in the project.
 
 import os
 from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # ── Paths & Database ───────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).parent
@@ -40,9 +43,23 @@ DEBUG                = False
 TOOL_RESULTS_TO_KEEP    = 4
 TOOL_RESULT_TRIM_LENGTH = 60
 
-# ── Auth ───────────────────────────────────────────────────────────────────
+# ── Vision & BYOK ──────────────────────────────────────────────────────────
+VISION_MODEL = os.getenv("FINOS_VISION_MODEL", "gemma-4-26b-a4b-it")    # gemma-4-31b-it
+MAX_RECEIPT_BYTES = 5 * 1024 * 1024  # 5 MB
+BYOK_REQUIRED = os.getenv("FINOS_BYOK_REQUIRED", "true").lower() == "true"
+KEY_ENCRYPTION_SECRET = os.getenv("FINOS_KEY_SECRET", "dev-insecure-key-secret-change-me-in-prod")
+
+# ── Auth & Security ────────────────────────────────────────────────────────
 TOKEN_EXPIRE_DAYS = 7
-SESSION_EXPIRE_HOURS = 4
+SESSION_EXPIRE_HOURS = int(os.getenv("FINOS_SESSION_HOURS", "24"))
+JWT_SECRET = os.getenv("FINOS_JWT_SECRET", KEY_ENCRYPTION_SECRET)
+JWT_ALGORITHM = "HS256"
+REDIS_URL = os.getenv("REDIS_URL", "")
+CORS_ORIGINS = [
+    o.strip()
+    for o in os.getenv("FINOS_CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000").split(",")
+    if o.strip()
+]
 
 # ── Defaults ───────────────────────────────────────────────────────────────
 DEFAULT_CURRENCY = "INR"
@@ -61,9 +78,3 @@ DEFAULT_EXPENSE_CATEGORIES = [
 DEFAULT_PAYMENT_METHODS = [
     "Cash", "Card", "UPI", "Bank Transfer"
 ] 
-
-# ── Vision & BYOK ──────────────────────────────────────────────────────────
-VISION_MODEL = os.getenv("FINOS_VISION_MODEL", "gemma-4-26b-a4b-it")    # gemma-4-31b-it
-MAX_RECEIPT_BYTES = 5 * 1024 * 1024  # 5 MB
-BYOK_REQUIRED = os.getenv("FINOS_BYOK_REQUIRED", "true").lower() == "true"
-KEY_ENCRYPTION_SECRET = os.getenv("FINOS_KEY_SECRET", "dev-insecure-change-me-in-prod")

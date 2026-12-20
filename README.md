@@ -1,13 +1,15 @@
 # 💸 FinOS
-**Personal Finance Dashboard & Deterministic-Routed AI Agent**
+**Personal Finance Workspace, Multimodal Staging & Deterministic-Routed AI Agent**
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.138+-green.svg)](https://fastapi.tiangolo.com)
 [![SQLModel](https://img.shields.io/badge/SQLModel-0.0.38-blue.svg)](https://sqlmodel.tiangolo.com)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791.svg)](https://www.postgresql.org)
+[![Redis](https://img.shields.io/badge/Redis-7-DC382D.svg)](https://redis.io)
 [![Groq](https://img.shields.io/badge/LLM-Groq-orange.svg)](https://console.groq.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-FinOS is a full-stack personal finance platform that pairs a REST dashboard with a conversational AI assistant over a single SQLite database. Both interfaces share the same validated service layer (`core/services.py`) and stay live in sync.
+FinOS is a full-stack personal finance platform pairing a high-contrast REST workspace with a conversational AI assistant, multimodal receipt scanner, and human-in-the-loop (HITL) transaction staging. All inputs—UI forms, chat, receipts, SMS, and CSV—write through the same validated service layer (`core/services.py`).
 
 ---
 
@@ -28,12 +30,13 @@ FinOS is a full-stack personal finance platform that pairs a REST dashboard with
 ## ✨ Key Capabilities
 
 - **Dual interaction model:** Log and query transactions via UI forms or plain-language chat—both paths share identical validation, duplicate detection, and case-insensitive category/payment-method resolution.
+- **Multimodal Receipt Scan (BYOK):** Upload receipt or handwritten note photos (`JPEG`/`PNG`/`WebP`, resized client-side) to extract **multiple** income/expense entries via Gemini/Gemma (`google-genai`) with automatic fallback retries. Users store their own API key encrypted at rest (`UserApiKey` via Fernet).
+- **SMS & CSV Ingestion + HITL Staging:** Paste bank/UPI SMS messages or upload CSVs into a `StagedTransaction` review queue with SHA-256 idempotency, automatic `DUP` flagging against existing transactions, inline editing, and bulk approval.
 - **3-tier agent router (0-token fast path):** Simple commands (`balance`, `show this month`, `spent 250 on food`) resolve locally via `agent/pattern_matcher.py` in **4–19ms with 0 LLM tokens**; complex queries fall through to Groq (`openai/gpt-oss-120b`) with intent-filtered tool schemas.
-- **Persistent multi-turn memory & safe confirmations:** Conversation history (`AgentSessionRecord`) and pending delete/update/new-category confirmations (`AgentPendingAction`) persist in SQLite across restarts, with per-user concurrency locking.
+- **Persistent multi-turn memory & safe confirmations:** Conversation history (`AgentSessionRecord`) and pending delete/update/new-category confirmations (`AgentPendingAction`) persist in the database across restarts, with bounded per-user concurrency locking.
 - **Multi-round tool calling & SSE streaming:** Supports sequential multi-month comparisons in a single turn, streamed over Server-Sent Events (`POST /api/v1/agent/chat`).
-- **Financial analytics & insights:** 6 deterministic pattern detectors (spending spikes, subscription creep, lifestyle inflation, weekend vs. weekday, time-of-month, new categories), 3-month spend forecast, 4 financial health sub-scores, and CSV/JSON/Excel export.
-- **Observability & evals:** Structured per-turn telemetry (`agent/telemetry.py`) logging route, intent, tools, token usage, and latency, backed by **36** unit/API/mocked-LLM tests, **53** deterministic routing/classifier evals, and a **12-case** golden-dataset live eval runner.
-- **Hardened auth & API:** bcrypt password hashing, sliding 4-hour session expiry, single-token server-side logout revocation, sliding-window rate limiting on auth and chat, and a CLI lockout reset (`scripts/reset_password.py`).
+- **Financial analytics & safe exports:** 6 deterministic pattern detectors (spending spikes, subscription creep, lifestyle inflation, weekend vs. weekday, time-of-month, new categories), 3-month spend forecast, 4 financial health sub-scores, and formula-sanitized CSV/JSON/Excel export.
+- **Stateless JWT & Redis scaling:** bcrypt password hashing, HS256 JWT tokens with `jti` logout revocation, Redis-backed sliding-window rate limiting (with in-memory fallback for local dev/tests), and Alembic schema migrations.
 
 ---
 
@@ -48,21 +51,26 @@ graph TD
     D -- Regex Match --> F[Instant Response · 0 Tokens]
     D -- No Match --> G[Intent Classifier + LLM Loop]
     G --> H{Tool Call}
-    H --> I[(SQLite WAL)]
+    H --> I[(PostgreSQL / SQLite)]
     I --> H
     H --> J[SSE Stream]
+
+    K[Receipt / SMS / CSV] --> L[Vision / Parser + Dedup]
+    L --> M[(StagedTransaction)]
+    M -- HITL Approve --> I
 ```
 
 ### Module Responsibilities
 
 | Module | Responsibility |
 |---|---|
-| `api/` | FastAPI app, `/health` probe, Bearer auth, sliding-window rate limiter, REST routes, SSE `/agent/chat` |
-| `core/` | SQLite WAL engine (`busy_timeout=5000`), SQLModel tables, bcrypt/session auth, `services.py`, shared queries |
-| `agent/` | State-machine orchestrator, regex pattern matcher, keyword intent classifier, lazy Groq client, insights, telemetry |
+| `api/` | FastAPI app, `/health` (DB + Redis probe), stateless JWT Bearer auth, Redis/in-memory rate limiter, REST routes, SSE `/agent/chat`, `/imports` & `/staging` |
+| `core/` | Pooled PostgreSQL + asyncpg / SQLite engine, SQLModel tables, Alembic-tracked models, Fernet BYOK crypto, CSV/SMS importer, `services.py`, shared queries |
+| `agent/` | State-machine orchestrator, regex pattern matcher, keyword intent classifier, Groq LLM loop, Gemini/Gemma vision extractor (`vision.py`), insights, telemetry |
 | `tools/` | 16 Pydantic-to-Groq tool schemas and thin handlers delegating to `core/services.py` |
-| `frontend/` | Vanilla HTML/CSS/JS SPA (Dashboard, Transactions, Budget, Manage, Export, Settings, Docked AI Drawer) |
-| `tests/` | 36 unit/API/mocked-LLM tests (`pytest`) + 53 deterministic routing/classifier/state-machine evals |
+| `alembic/` | Versioned database migrations (`alembic upgrade head` / `downgrade`) |
+| `frontend/` | Responsive HTML/CSS/JS SPA (`IBM Plex Sans` + `JetBrains Mono`, Dark/Light themes, Dashboard, Transactions, Staging Inspector, Budget, Manage, Export, Settings, Docked AI Drawer) |
+| `tests/` | 36 unit/API/mocked-LLM tests (`pytest`) + 53 deterministic routing/classifier evals |
 | `evals/` | Golden dataset (`golden_dataset.json`) and runner (`run_evals.py`) measuring route, tools, grounding, and P50/P95 latency |
 
 ---
@@ -71,8 +79,9 @@ graph TD
 
 | Area | Endpoints |
 |---|---|
-| **Auth** | `POST /api/v1/auth/signup`, `POST /login`, `POST /logout`, `GET /PUT /me`, `PUT /me/password` |
+| **Auth & BYOK** | `POST /api/v1/auth/signup`, `POST /login`, `POST /logout`, `GET/PUT /me`, `PUT /me/password`, `GET/PUT/DELETE /me/keys` |
 | **Transactions** | `GET/POST /api/v1/transactions/`, `PUT/DELETE /api/v1/transactions/{id}` |
+| **Imports & Staging** | `POST /api/v1/imports/{receipt,csv,sms}`, `GET /api/v1/staging`, `POST /staging/{id}/approve`, `POST /staging/bulk-approve`, `DELETE /staging/{id}` |
 | **Analytics & Insights** | `GET /api/v1/analytics/{summary,breakdown,top,chart/line,chart/bar,forecast,health-score,calendar}`, `GET /api/v1/insights/` |
 | **Budget & Manage** | `GET/POST /api/v1/budget/`, `GET /budget/{status,overspend}`, `GET/POST/DELETE /categories`, `/payment-methods` |
 | **Agent, Export & Ops** | `POST /api/v1/agent/chat` (SSE), `POST /api/v1/agent/clear`, `GET /api/v1/export/{csv,json,excel}`, `GET /health` |
@@ -81,51 +90,51 @@ graph TD
 
 ## 🛠️ Tech Stack
 
-Python 3.12+ · `uv` · FastAPI · SQLModel · SQLite (WAL mode) · Groq (`openai/gpt-oss-120b`) · Vanilla HTML/CSS/JS · Chart.js · openpyxl · bcrypt · Docker
+Python 3.12+ · `uv` · FastAPI · SQLModel · SQLAlchemy (Sync + Async) · Alembic · PostgreSQL 16 · Redis 7 · Groq (`openai/gpt-oss-120b`) · Google GenAI (Gemini / Gemma Vision) · PyJWT · Cryptography (Fernet) · bcrypt · Vanilla HTML/CSS/JS · Chart.js · openpyxl · Docker Compose
 
 ---
 
 ## 🚀 Getting Started
 
-### Local Development
-
-```bash
-git clone https://github.com/harshbhanushali26/finos.git
-cd finos
-uv sync
-```
+### Option 1: Docker Compose (Recommended — App + PostgreSQL + Redis)
 
 Create a `.env` file in the project root:
 
 ```env
 GROQ_API_KEY=gsk_your_api_key_here
+FINOS_JWT_SECRET=replace_with_64_char_random_hex
+FINOS_KEY_SECRET=replace_with_64_char_random_hex
 ```
 
-Start the server:
+Build and start the stack:
 
 ```bash
-uv run uvicorn api.main:app --reload --port 8000
+docker compose up --build
 ```
 
+The container automatically runs `alembic upgrade head` on startup and launches multi-worker `uvicorn`:
 - App: `http://localhost:8000`
 - Swagger UI: `http://localhost:8000/docs`
 - Health Check: `http://localhost:8000/health`
 
-### Run with Docker
+*(To enable Receipt Scanning in the UI, open **Settings → AI API Keys (BYOK)** and save your own Google AI Studio / Gemini key.)*
+
+### Option 2: Local Development (SQLite fallback)
 
 ```bash
-docker build -t finos .
-docker run -d --name finos -p 8000:8000 -v finos_data:/data --env-file .env finos
+git clone https://github.com/harshbhanushali26/finos.git
+cd finos
+uv sync
+uv run alembic upgrade head
+uv run uvicorn api.main:app --reload --port 8000
 ```
-
-Runs as non-root `appuser`, persists SQLite data in the `finos_data` volume at `/data/finos.db`, and includes a `/health` `HEALTHCHECK`.
 
 ---
 
 ## 🧪 Tests & AI Evaluations
 
 ```bash
-# 1. Run all unit, API, and mocked-LLM tests (works offline without GROQ_API_KEY)
+# 1. Run all unit, API, and mocked-LLM tests (works offline without external API keys)
 uv run pytest -v
 
 # 2. Run deterministic routing & classifier benchmark (53 cases)

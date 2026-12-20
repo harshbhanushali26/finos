@@ -20,6 +20,7 @@ from fastapi.staticfiles import StaticFiles
 
 from core.database import create_db
 from api.routes import auth, chat, transactions, categories, analytics, budget, export, insights, payment_methods, imports
+from config import CORS_ORIGINS, REDIS_URL
 
 
 @asynccontextmanager
@@ -39,9 +40,12 @@ app = FastAPI(
 
 @app.get("/health", tags=["health"])
 def health_check():
-    """Verify API and SQLite DB connectivity for Docker/load-balancer probes."""
+    """Verify DB (and Redis if configured) connectivity for load-balancer probes."""
     with engine.connect() as conn:
         conn.execute(text("SELECT 1"))
+    if REDIS_URL:
+        import redis
+        redis.Redis.from_url(REDIS_URL).ping()
     return {"status": "ok"}
 
 
@@ -50,7 +54,7 @@ def health_check():
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -1,104 +1,104 @@
 """
 FinOS — auth utilities (core/auth.py)
 
-Two responsibilities only:
-1. Password hashing — bcrypt directly (passlib has Python 3.12 compat issues)
-2. Session token — random hex token stored in Session table
-
-No JWT. No middleware. Simple Bearer token in Authorization header.
-Token lookup is done per-request in api/deps.py.
+- Password hashing via bcrypt
+- Stateless JWT tokens with jti revocation (Redis in prod, bounded in-memory fallback locally)
 """
 
-import secrets 
-from datetime import datetime, timedelta, timezone, UTC
+import secrets
+from collections import OrderedDict
+from datetime import UTC, datetime, timedelta
+from threading import Lock
 from typing import Optional
 
 import bcrypt
-from sqlmodel import Session, select
+import jwt
+from sqlmodel import Session
 
-from config import SESSION_EXPIRE_HOURS
-from core.models import Session as AuthSession, User
+from config import JWT_ALGORITHM, JWT_SECRET, REDIS_URL, SESSION_EXPIRE_HOURS
+from core.models import User
 
+_redis_client = None
+if REDIS_URL:
+    import redis
+    _redis_client = redis.Redis.from_url(REDIS_URL, decode_responses=True)
 
-# ── Password hashing ───────────────────────────────────────────────────────
+_revoked_local: OrderedDict[str, float] = OrderedDict()
+_revoked_lock = Lock()
+
 
 def hash_password(plain: str) -> str:
-    """Return bcrypt hash of a plain-text password."""
     return bcrypt.hashpw(plain.encode(), bcrypt.gensalt()).decode()
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    """Return True if plain matches the stored bcrypt hash."""
     return bcrypt.checkpw(plain.encode(), hashed.encode())
 
 
-# ── Session tokens ─────────────────────────────────────────────────────────
+def _is_revoked(jti: str) -> bool:
+    if _redis_client is not None:
+        return bool(_redis_client.exists(f"finos:revoked:{jti}"))
+    now = datetime.now(UTC).timestamp()
+    with _revoked_lock:
+        exp = _revoked_local.get(jti)
+        if exp is None:
+            return False
+        if exp < now:
+            _revoked_local.pop(jti, None)
+            return False
+        return True
+
+
+def _revoke_jti(jti: str, exp_ts: float) -> None:
+    ttl = max(1, int(exp_ts - datetime.now(UTC).timestamp()))
+    if _redis_client is not None:
+        _redis_client.setex(f"finos:revoked:{jti}", ttl, "1")
+        return
+    with _revoked_lock:
+        _revoked_local[jti] = exp_ts
+        if len(_revoked_local) > 8192:
+            _revoked_local.popitem(last=False)
+
 
 def create_token(user_id: int, db: Session) -> str:
-    """
-    Generate a secure random token, persist it in the Session table,
-    and return the token string to send back to the client.
-    """
-
-    token = secrets.token_hex(32)   # 64-char hex string
-    expires = datetime.now(UTC) + timedelta(hours=SESSION_EXPIRE_HOURS)
-    auth_session = AuthSession(user_id=user_id, token=token, expires_at=expires)
-    db.add(auth_session)
-    db.commit()
-    db.refresh(auth_session)
-    return token
+    now = datetime.now(UTC)
+    exp = now + timedelta(hours=SESSION_EXPIRE_HOURS)
+    payload = {
+        "sub": str(user_id),
+        "jti": secrets.token_hex(16),
+        "iat": int(now.timestamp()),
+        "exp": int(exp.timestamp()),
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
 
 def get_user_by_token(token: str, db: Session) -> Optional[User]:
-    """
-    Look up a session token. Returns the User if the token exists and
-    has not expired, otherwise returns None.
-    """
-
-    auth_session = db.exec(
-        select(AuthSession).where(AuthSession.token == token)
-    ).first()
-
-    if not auth_session:
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+    except jwt.PyJWTError:
         return None
 
-    # No expires_at means a pre-migration session (or corrupted row) — reject
-    if auth_session.expires_at is None:
-        db.delete(auth_session)
-        db.commit()
+    jti = payload.get("jti")
+    sub = payload.get("sub")
+    if not jti or not sub or _is_revoked(jti):
         return None
 
-    now = datetime.now(UTC)
-    expiry = auth_session.expires_at.replace(tzinfo=UTC) if auth_session.expires_at.tzinfo is None else auth_session.expires_at
-
-    if now > expiry:
-        db.delete(auth_session)
-        db.commit()
+    try:
+        user_id = int(sub)
+    except ValueError:
         return None
-
-    # Only extend if >15 minutes have elapsed since last extension
-    target_expiry = now + timedelta(hours=SESSION_EXPIRE_HOURS)
-    if (target_expiry - expiry) > timedelta(minutes=15):
-        auth_session.expires_at = target_expiry
-        db.add(auth_session)
-        db.commit()
-
-    return db.get(User, auth_session.user_id)
+    return db.get(User, user_id)
 
 
 def delete_token(token: str, db: Session) -> bool:
-    """
-    Invalidate a session token (logout).
-    Returns True if the token existed and was deleted, False otherwise.
-    """
-
-    auth_session = db.exec(
-        select(AuthSession).where(AuthSession.token == token)
-    ).first()
-
-    if not auth_session:
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+    except jwt.PyJWTError:
         return False
 
-    db.delete(auth_session)
-    db.commit()
+    jti = payload.get("jti")
+    exp = payload.get("exp")
+    if not jti or not exp:
+        return False
+    _revoke_jti(jti, float(exp))
     return True
