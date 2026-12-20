@@ -124,6 +124,24 @@ def parse_csv_to_staging(db: Session, user_id: int, csv_bytes: bytes) -> dict:
     db.commit()
     return {"staged": added, "skipped": skipped}
 
+_SMS_CATEGORY_RULES: list[tuple[tuple[str, ...], str]] = [
+    (("swiggy", "zomato", "restaurant", "cafe", "coffee", "food", "blinkit", "zepto", "bigbasket"), "Food"),
+    (("uber", "ola", "rapido", "metro", "irctc", "petrol", "fuel", "flight"), "Transport"),
+    (("amazon", "flipkart", "myntra", "ajio", "mall", "store"), "Shopping"),
+    (("netflix", "spotify", "prime", "hotstar", "movie", "pvr", "inox"), "Entertainment"),
+    (("electricity", "water", "gas", "broadband", "jio", "airtel", "recharge", "bill"), "Utilities"),
+    (("pharmacy", "apollo", "hospital", "clinic", "medical", "1mg"), "Health"),
+    (("rent", "landlord", "maintenance"), "Rent"),
+    (("salary", "payroll", "stipend"), "Salary"),
+]
+
+
+def _infer_sms_category(text: str, type_: str) -> str:
+    lower = text.lower()
+    for keywords, category in _SMS_CATEGORY_RULES:
+        if any(kw in lower for kw in keywords):
+            return category
+    return "Other"
 
 def parse_sms_to_staging(db: Session, user_id: int, messages: list[str]) -> dict:
     added, skipped = 0, 0
@@ -153,7 +171,7 @@ def parse_sms_to_staging(db: Session, user_id: int, messages: list[str]) -> dict
             raw_payload={"sms": line},
             amount=amount,
             type_=type_,
-            category="Other",
+            category=_infer_sms_category(line, type_),
             payment_method=pm,
             txn_date=txn_date,
             note=line[:120],
