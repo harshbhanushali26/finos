@@ -77,12 +77,13 @@ app.include_router(payment_methods.router,  prefix=PREFIX)
 app.include_router(imports.router,          prefix=PREFIX)
 
 # ── Static files ───────────────────────────────────────────────────────────
-# Served at / — index.html is the SPA shell
-# Mount last so API routes take priority
+# Prefer the built React SPA (web/dist); fall back to legacy frontend/ if present.
+# Mount last so /api/* and /health routes take priority.
+import os
 
-try:
-    app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
-except RuntimeError:
-    pass    # frontend/ doesn't exist yet — that's fine during Phase 2
+for static_dir in ("web/dist", "frontend"):
+    if os.path.isdir(static_dir):
+        app.mount("/", StaticFiles(directory=static_dir, html=True), name="frontend")
+        break
 
 
