@@ -63,6 +63,13 @@ def _stream_chat_turn(user_id: int, username: str, message: str):
             session = AgentSession(user_id=user_id, username=username, db_session=db)
             if not session.history:
                 session.add_system_prompt()
+            else:
+                from datetime import datetime
+                today_str = datetime.now().strftime("%Y-%m-%d")
+                if session.history[0].get("role") == "system" and today_str not in session.history[0].get("content", ""):
+                    session.history.pop(0)
+                    session.add_system_prompt()
+                    session.history.insert(0, session.history.pop())
             yield from orchestrator_run_stream(message, session)
 
 
@@ -72,6 +79,13 @@ def _run_chat_turn(user_id: int, username: str, message: str) -> str:
         session = AgentSession(user_id=user_id, username=username, db_session=db)
         if not session.history:
             session.add_system_prompt()
+        else:
+            from datetime import datetime
+            today_str = datetime.now().strftime("%Y-%m-%d")
+            if session.history[0].get("role") == "system" and today_str not in session.history[0].get("content", ""):
+                session.history.pop(0)
+                session.add_system_prompt()
+                session.history.insert(0, session.history.pop())
         return orchestrator_run(message, session)
 
 

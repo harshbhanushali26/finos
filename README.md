@@ -3,48 +3,51 @@
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.138+-green.svg)](https://fastapi.tiangolo.com)
-[![SQLModel](https://img.shields.io/badge/SQLModel-0.0.38-blue.svg)](https://sqlmodel.tiangolo.com)
+[![React](https://img.shields.io/badge/React-TypeScript-61DAFB.svg)](https://react.dev)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4.svg)](https://tailwindcss.com)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791.svg)](https://www.postgresql.org)
 [![Redis](https://img.shields.io/badge/Redis-7-DC382D.svg)](https://redis.io)
 [![Groq](https://img.shields.io/badge/LLM-Groq-orange.svg)](https://console.groq.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-FinOS is a full-stack personal finance platform pairing a high-contrast REST workspace with a conversational AI assistant, multimodal receipt scanner, and human-in-the-loop (HITL) transaction staging. All inputs—UI forms, chat, receipts, SMS, and CSV—write through the same validated service layer (`core/services.py`).
+FinOS is a full-stack personal finance platform pairing a high-craft React workspace with a deterministic-routed AI command palette, multimodal receipt scanner, and human-in-the-loop (HITL) transaction staging. All inputs—UI forms, `⌘K` chat, receipts, SMS, and CSV—write through the same validated service layer (`core/services.py`).
 
 ---
 
 ## 🖥️ Application Preview
 
-### 📊 Main Dashboard
-| Dark Mode | Light Mode |
+### Landing & Unified Dashboard
+| Landing Page | Unified Dashboard |
 |---|---|
-| <img src="assets/Dashboard-dark.png" width="100%"> | <img src="assets/Dashboard-light.png" width="100%"> |
+| <img src="assets/landing.png" width="100%" alt="FinOS Landing Page" /> | <img src="assets/dashboard.png" width="100%" alt="FinOS Unified Dashboard" /> |
+| *Interactive ledger preview, architecture highlights & segmented auth* | *Single-page KPI cards, Cash Flow bar chart, Category donut & Budget overview* |
 
-### 🎯 Budget Management
-| Dark Mode | Light Mode |
+### Transactions & `⌘K` AI Command Palette
+| Transactions Ledger | `⌘K` AI Assistant |
 |---|---|
-| <img src="assets/Budget-dark.png" width="100%"> | <img src="assets/Budget-light.png" width="100%"> |
+| <img src="assets/transactions.png" width="100%" alt="FinOS Transactions Ledger" /> | <img src="assets/ai-chat.png" width="100%" alt="FinOS Command Palette" /> |
+| *Type-aware category filtering, date presets, summary strip & full pagination* | *Zero-token regex fast path & streaming Groq tool-calling agent* |
 
 ---
 
 ## ✨ Key Capabilities
 
-- **Dual interaction model:** Log and query transactions via UI forms or plain-language chat—both paths share identical validation, duplicate detection, and case-insensitive category/payment-method resolution.
+- **Dual interaction model:** Log and query transactions via UI forms or plain-language `⌘K` chat—both paths share identical validation, duplicate detection, and case-insensitive category/payment-method resolution.
 - **Multimodal Receipt Scan (BYOK):** Upload receipt or handwritten note photos (`JPEG`/`PNG`/`WebP`, resized client-side) to extract **multiple** income/expense entries via Gemini/Gemma (`google-genai`) with automatic fallback retries. Users store their own API key encrypted at rest (`UserApiKey` via Fernet).
-- **SMS & CSV Ingestion + HITL Staging:** Paste bank/UPI SMS messages or upload CSVs into a `StagedTransaction` review queue with SHA-256 idempotency, automatic `DUP` flagging against existing transactions, inline editing, and bulk approval.
+- **SMS & CSV Ingestion + HITL Staging (`Import & Scan`):** Paste bank/UPI SMS messages or upload CSVs into a `StagedTransaction` review queue with SHA-256 idempotency, automatic `DUP` flagging against existing transactions, inline editing, and bulk approval.
 - **3-tier agent router (0-token fast path):** Simple commands (`balance`, `show this month`, `spent 250 on food`) resolve locally via `agent/pattern_matcher.py` in **4–19ms with 0 LLM tokens**; complex queries fall through to Groq (`openai/gpt-oss-120b`) with intent-filtered tool schemas.
 - **Persistent multi-turn memory & safe confirmations:** Conversation history (`AgentSessionRecord`) and pending delete/update/new-category confirmations (`AgentPendingAction`) persist in the database across restarts, with bounded per-user concurrency locking.
-- **Multi-round tool calling & SSE streaming:** Supports sequential multi-month comparisons in a single turn, streamed over Server-Sent Events (`POST /api/v1/agent/chat`).
+- **Multi-round tool calling & SSE streaming:** Supports sequential multi-month comparisons in a single turn, streamed over Server-Sent Events (`POST /api/v1/agent/chat`) with live status shimmer in the `⌘K` Command Palette.
 - **Financial analytics & safe exports:** 6 deterministic pattern detectors (spending spikes, subscription creep, lifestyle inflation, weekend vs. weekday, time-of-month, new categories), 3-month spend forecast, 4 financial health sub-scores, and formula-sanitized CSV/JSON/Excel export.
-- **Stateless JWT & Redis scaling:** bcrypt password hashing, HS256 JWT tokens with `jti` logout revocation, Redis-backed sliding-window rate limiting (with in-memory fallback for local dev/tests), and Alembic schema migrations.
+- **Stateless JWT & Redis scaling:** `bcrypt` password hashing, HS256 JWT tokens with `jti` logout revocation, Redis-backed sliding-window rate limiting (with in-memory fallback for local dev/tests), and Alembic schema migrations.
 
 ---
 
-## 🏛️ Architecture
+## 🏛️ Architecture & Tech Stack
 
 ```mermaid
 graph TD
-    A[Chat Input] --> B{State Machine}
+    A[Chat Input / ⌘K] --> B{State Machine}
     B -- Pending Action --> C[Await Confirm / Select]
     B -- Idle --> D{Pattern Matcher}
     C --> E[Execute Tool → DB]
@@ -60,17 +63,23 @@ graph TD
     M -- HITL Approve --> I
 ```
 
+- **Frontend (`web/`)**: React, TypeScript, Vite, Tailwind CSS v4, Recharts, Lucide Icons
+- **Backend (`api/`, `core/`)**: FastAPI, SQLModel / SQLAlchemy, Pydantic v2
+- **Database & Migrations**: PostgreSQL 16 (`psycopg`), Alembic (`alembic upgrade head`)
+- **Auth & Rate Limiting**: Stateless JWT (`PyJWT` + `bcrypt`), Redis-backed rate limiting (with in-memory fallback)
+- **Infrastructure**: Multi-container `docker-compose.yml` (`app`, `db`, `redis`)
+
 ### Module Responsibilities
 
 | Module | Responsibility |
 |---|---|
+| `web/` | React + TypeScript + Vite SPA (Dark/Light themes, collapsible `⌘B` sidebar, Landing page, unified Dashboard, Transactions, Import & Scan HITL queue, Budget, Manage, Export, Settings, and `⌘K` AI Command Palette) |
 | `api/` | FastAPI app, `/health` (DB + Redis probe), stateless JWT Bearer auth, Redis/in-memory rate limiter, REST routes, SSE `/agent/chat`, `/imports` & `/staging` |
-| `core/` | Pooled PostgreSQL + asyncpg / SQLite engine, SQLModel tables, Alembic-tracked models, Fernet BYOK crypto, CSV/SMS importer, `services.py`, shared queries |
+| `core/` | Pooled PostgreSQL / SQLite engine, SQLModel tables, Alembic-tracked models, Fernet BYOK crypto, CSV/SMS importer, `services.py`, shared queries |
 | `agent/` | State-machine orchestrator, regex pattern matcher, keyword intent classifier, Groq LLM loop, Gemini/Gemma vision extractor (`vision.py`), insights, telemetry |
 | `tools/` | 16 Pydantic-to-Groq tool schemas and thin handlers delegating to `core/services.py` |
 | `alembic/` | Versioned database migrations (`alembic upgrade head` / `downgrade`) |
-| `frontend/` | Responsive HTML/CSS/JS SPA (`IBM Plex Sans` + `JetBrains Mono`, Dark/Light themes, Dashboard, Transactions, Staging Inspector, Budget, Manage, Export, Settings, Docked AI Drawer) |
-| `tests/` | 36 unit/API/mocked-LLM tests (`pytest`) + 53 deterministic routing/classifier evals |
+| `tests/` | 41 unit/API/mocked-LLM tests (`pytest`) + 53 deterministic routing/classifier evals |
 | `evals/` | Golden dataset (`golden_dataset.json`) and runner (`run_evals.py`) measuring route, tools, grounding, and P50/P95 latency |
 
 ---
@@ -88,50 +97,35 @@ graph TD
 
 ---
 
-## 🛠️ Tech Stack
+## 🚀 Quickstart
 
-Python 3.12+ · `uv` · FastAPI · SQLModel · SQLAlchemy (Sync + Async) · Alembic · PostgreSQL 16 · Redis 7 · Groq (`openai/gpt-oss-120b`) · Google GenAI (Gemini / Gemma Vision) · PyJWT · Cryptography (Fernet) · bcrypt · Vanilla HTML/CSS/JS · Chart.js · openpyxl · Docker Compose
+### Option A: Docker Compose (Recommended)
+1. Copy `.env.example` to `.env` and set your secrets:
+   - `JWT_SECRET_KEY` (32+ chars)
+   - `KEY_ENCRYPTION_SECRET` (Fernet key or secret for BYOK keys)
+   - `GROQ_API_KEY` (for AI Assistant)
+   - `DATABASE_URL` & `REDIS_URL` (auto-wired inside `docker-compose.yml`)
+2. Start PostgreSQL, Redis, and the FastAPI app:
+   ```bash
+   docker compose up --build
+   ```
 
----
-
-## 🚀 Getting Started
-
-### Option 1: Docker Compose (Recommended — App + PostgreSQL + Redis)
-
-Create a `.env` file in the project root:
-
-```env
-GROQ_API_KEY=gsk_your_api_key_here
-FINOS_JWT_SECRET=replace_with_64_char_random_hex
-FINOS_KEY_SECRET=replace_with_64_char_random_hex
-```
-
-Build and start the stack:
-
+### Option B: Local Development
 ```bash
-docker compose up --build
-```
-
-The container automatically runs `alembic upgrade head` on startup and launches multi-worker `uvicorn`:
-- App: `http://localhost:8000`
-- Swagger UI: `http://localhost:8000/docs`
-- Health Check: `http://localhost:8000/health`
-
-*(To enable Receipt Scanning in the UI, open **Settings → AI API Keys (BYOK)** and save your own Google AI Studio / Gemini key.)*
-
-### Option 2: Local Development (SQLite fallback)
-
-```bash
-git clone https://github.com/harshbhanushali26/finos.git
-cd finos
+# 1. Backend dependencies & DB migrations
 uv sync
 uv run alembic upgrade head
-uv run uvicorn api.main:app --reload --port 8000
+uv run uvicorn api.main:app --reload
+
+# 2. Frontend (in a second terminal)
+cd web
+npm install
+npm run dev
 ```
 
 ---
 
-## 🧪 Tests & AI Evaluations
+## 🧪 Tests, Build & AI Evaluations
 
 ```bash
 # 1. Run all unit, API, and mocked-LLM tests (works offline without external API keys)
@@ -142,6 +136,9 @@ uv run python -m tests.eval_agent
 
 # 3. Run golden-dataset live evaluation against Groq (route, tool selection, numeric grounding, P50/P95 latency)
 uv run python evals/run_evals.py
+
+# 4. Verify frontend TypeScript & Vite production build
+cd web && npm run build
 ```
 
 **Observed Benchmark Highlights:**

@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+:root {
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+}
+
+html.dark {
+  color-scheme: dark;
+  --bg: #09090B;
+  --sb: #111113;
+  --s1: #111113;
+  --s2: #18181B;
+  --s3: #27272A;
+  --b: rgba(255, 255, 255, 0.08);
+  --bh: rgba(255, 255, 255, 0.16);
+  --t1: #FAFAFA;
+  --t2: #A1A1AA;
+  --t3: #71717A;
+  --ink: #FAFAFA;
+  --ink-fg: #09090B;
+  --green: #10B981;
+  --red: #F43F5E;
+  --amber: #F59E0B;
+}
+
+html.light {
+  color-scheme: light;
+  --bg: #F8FAFC;
+  --sb: #F4F4F5;
+  --s1: #FFFFFF;
+  --s2: #F1F5F9;
+  --s3: #E2E8F0;
+  --b: #E4E4E7;
+  --bh: #CBD5E1;
+  --t1: #09090B;
+  --t2: #3F3F46;
+  --t3: #52525B;
+  --ink: #09090B;
+  --ink-fg: #FFFFFF;
+  --green: #059669;
+  --red: #E11D48;
+  --amber: #D97706;
+}
+
+body {
+  background: var(--bg);
+  color: var(--t1);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.surface-card {
+  background: var(--s1);
+  border: 1px solid var(--b);
+  border-top-color: rgba(255, 255, 255, 0.11);
+  border-radius: 10px;
+}
+html.light .surface-card {
+  border-color: rgba(228, 228, 231, 0.9);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+/* Suppress native select arrows cleanly in Chrome/Edge/Safari */
+select.no-native-arrow {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  background-image: none !important;
+}
+
+.masked-dot-grid {
+  background-image: radial-gradient(var(--bh) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 30%, transparent 80%);
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 30%, transparent 80%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

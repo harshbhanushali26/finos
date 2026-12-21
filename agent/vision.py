@@ -15,6 +15,7 @@ from sqlmodel import Session, select
 from config import BYOK_REQUIRED, VISION_MODEL
 from core.crypto import decrypt_api_key
 from core.models import UserApiKey
+from cryptography.fernet import InvalidToken
 
 
 VISION_FALLBACKS = [
@@ -50,7 +51,12 @@ def resolve_gemini_key(db: Session, user_id: int) -> str:
         )
     ).first()
     if rec:
-        return decrypt_api_key(rec.encrypted_key)
+        try:
+            return decrypt_api_key(rec.encrypted_key)
+        except InvalidToken:
+            raise MissingApiKeyError(
+                "Saved Gemini key could not be decrypted. Please remove and re-save it in Settings → API Keys."
+            )
 
     if not BYOK_REQUIRED:
         env_key = os.getenv("GEMINI_API_KEY", "").strip()
